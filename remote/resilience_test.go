@@ -15,6 +15,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
 func TestRemoteClientRetriesOnlyReplaySafeRequests(t *testing.T) {
@@ -105,7 +106,8 @@ func TestRemoteClientPropagatesSafeContextHeaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider := sdktrace.NewTracerProvider()
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
 	previousProvider := otel.GetTracerProvider()
 	previousPropagator := otel.GetTextMapPropagator()
 	otel.SetTracerProvider(provider)
@@ -121,6 +123,17 @@ func TestRemoteClientPropagatesSafeContextHeaders(t *testing.T) {
 	session, err := (authentication{client: client}).CurrentSession(parent, identity.CurrentSessionRequest{AccessToken: "access-token"})
 	if err != nil || session.SubjectID != "user-1" {
 		t.Fatalf("session=%+v err=%v", session, err)
+	}
+	spans := recorder.Ended()
+	if len(spans) != 1 {
+		t.Fatalf("remote spans=%d", len(spans))
+	}
+	attributes := map[string]any{}
+	for _, pair := range spans[0].Attributes() {
+		attributes[string(pair.Key)] = pair.Value.AsInterface()
+	}
+	if attributes["domainry.span.kind"] != "dependency" || attributes["domainry.dependency.kind"] != "remote_sdk" || attributes["domainry.operation.key"] != "identity.remote" {
+		t.Fatalf("remote SDK classification=%v", attributes)
 	}
 }
 

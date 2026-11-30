@@ -185,7 +185,7 @@ func (c *client) execute(ctx context.Context, method, endpoint, accessToken, con
 	if body != nil {
 		requestBody = bytes.NewReader(body)
 	}
-	ctx = telemetry.WithHTTPClientOperation(ctx, "identity.remote")
+	ctx = telemetry.WithHTTPClientDependency(ctx, "identity.remote", telemetry.HTTPDependencyRemoteSDK)
 	request, err := http.NewRequestWithContext(ctx, method, requestURL.String(), requestBody)
 	if err != nil {
 		return nil, nil, fmt.Errorf("build Identity request: %w", err)

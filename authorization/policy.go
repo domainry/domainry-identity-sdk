@@ -14,7 +14,7 @@ func (bundle AccessBundle) Validate(now time.Time) error {
 	if bundle.ContractVersion != CurrentPolicyBundleVersion {
 		return &Error{Class: ErrorClassBadRequest, Code: "identity.access_bundle_version_unsupported"}
 	}
-	if !bundle.AuthorizationRevision.Valid() || !bundle.Subject.WorkspaceID.Valid() || !bundle.Subject.SubjectID.Valid() {
+	if !bundle.AuthorizationRevision.Valid() || !bundle.Subject.TenantID.Valid() || !bundle.Subject.SubjectID.Valid() {
 		return &Error{Class: ErrorClassBadRequest, Code: "identity.access_bundle_identity_invalid"}
 	}
 	if !uniqueNonBlank(bundle.Subject.OrgScopeIDs) || !uniqueSubjectIDs(bundle.Subject.ReportingScopeUserIDs) {
@@ -429,10 +429,10 @@ func (bundle AccessBundle) CacheKey(now time.Time) (string, error) {
 		return "", err
 	}
 	payload, _ := json.Marshal(struct {
-		Workspace WorkspaceID           `json:"workspace"`
-		Subject   SubjectID             `json:"subject"`
-		Revision  AuthorizationRevision `json:"revision"`
-	}{bundle.Subject.WorkspaceID, bundle.Subject.SubjectID, bundle.AuthorizationRevision})
+		Tenant   TenantID              `json:"tenant"`
+		Subject  SubjectID             `json:"subject"`
+		Revision AuthorizationRevision `json:"revision"`
+	}{bundle.Subject.TenantID, bundle.Subject.SubjectID, bundle.AuthorizationRevision})
 	digest := sha256.Sum256(payload)
 	return "identity-access:" + hex.EncodeToString(digest[:]), nil
 }

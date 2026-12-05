@@ -13,12 +13,12 @@ func (gateway *Gateway) Login(w http.ResponseWriter, r *http.Request) {
 	if !gateway.decodeJSON(w, r, &browserRequest) {
 		return
 	}
-	workspaceID, ok := gateway.passwordLoginWorkspaceID(w, r, browserRequest.WorkspaceID, browserRequest.Login)
+	tenantID, ok := gateway.passwordLoginTenantID(w, r, browserRequest.TenantID, browserRequest.Login)
 	if !ok {
 		return
 	}
 	request := identity.PasswordLoginRequest{
-		WorkspaceID: workspaceID, ApplicationKey: gateway.config.ApplicationKey,
+		TenantID: tenantID, ApplicationKey: gateway.config.ApplicationKey,
 		Login: browserRequest.Login, Password: browserRequest.Password,
 	}
 	if challengeBinding, ok := gateway.binding.(identity.ChallengeAuthenticationBinding); ok {
@@ -27,7 +27,7 @@ func (gateway *Gateway) Login(w http.ResponseWriter, r *http.Request) {
 			gateway.writeError(w, r, err)
 			return
 		}
-		gateway.writeBrowserAuthenticationOutcome(w, r, workspaceID, outcome)
+		gateway.writeBrowserAuthenticationOutcome(w, r, tenantID, outcome)
 		return
 	}
 	session, err := gateway.binding.Authentication().LoginWithPassword(r.Context(), request)
@@ -43,7 +43,7 @@ func (gateway *Gateway) LoginWithProviderPassword(w http.ResponseWriter, r *http
 	if !gateway.decodeJSON(w, r, &browserRequest) {
 		return
 	}
-	workspaceID, ok := gateway.workspaceID(w, r, browserRequest.WorkspaceID)
+	tenantID, ok := gateway.tenantID(w, r, browserRequest.TenantID)
 	if !ok {
 		return
 	}
@@ -53,7 +53,7 @@ func (gateway *Gateway) LoginWithProviderPassword(w http.ResponseWriter, r *http
 		return
 	}
 	session, err := authentication.LoginWithProviderPassword(r.Context(), identity.ProviderPasswordLoginRequest{
-		WorkspaceID: workspaceID, ApplicationKey: gateway.config.ApplicationKey, Provider: r.PathValue("provider"),
+		TenantID: tenantID, ApplicationKey: gateway.config.ApplicationKey, Provider: r.PathValue("provider"),
 		Login: browserRequest.Login, Password: browserRequest.Password,
 	})
 	if err != nil {
@@ -63,9 +63,9 @@ func (gateway *Gateway) LoginWithProviderPassword(w http.ResponseWriter, r *http
 	gateway.writeBrowserSession(w, r, session)
 }
 
-func (gateway *Gateway) writeBrowserAuthenticationOutcome(w http.ResponseWriter, r *http.Request, workspaceID identity.WorkspaceID, outcome identity.AuthenticationOutcome) {
+func (gateway *Gateway) writeBrowserAuthenticationOutcome(w http.ResponseWriter, r *http.Request, tenantID identity.TenantID, outcome identity.AuthenticationOutcome) {
 	if outcome.Status == identity.AuthenticationStatusChallengeRequired && outcome.Challenge != nil {
-		gateway.writeJSON(w, http.StatusOK, browserAuthenticationOutcome{Status: outcome.Status, WorkspaceID: workspaceID, Challenge: outcome.Challenge})
+		gateway.writeJSON(w, http.StatusOK, browserAuthenticationOutcome{Status: outcome.Status, TenantID: tenantID, Challenge: outcome.Challenge})
 		return
 	}
 	if outcome.Status == identity.AuthenticationStatusAuthenticated && outcome.Session != nil {
@@ -85,12 +85,12 @@ func (gateway *Gateway) Refresh(w http.ResponseWriter, r *http.Request) {
 		gateway.writeCode(w, r, http.StatusUnauthorized, "auth.refresh_token_required")
 		return
 	}
-	workspaceID, ok := gateway.refreshSessionWorkspaceID(w, r, scope.WorkspaceID, refreshToken)
+	tenantID, ok := gateway.refreshSessionTenantID(w, r, scope.TenantID, refreshToken)
 	if !ok {
 		return
 	}
 	session, err := gateway.binding.Authentication().RefreshSession(r.Context(), identity.RefreshRequest{
-		WorkspaceID: workspaceID, ApplicationKey: gateway.config.ApplicationKey, RefreshToken: refreshToken,
+		TenantID: tenantID, ApplicationKey: gateway.config.ApplicationKey, RefreshToken: refreshToken,
 	})
 	if err != nil {
 		if invalidRefreshCredential(err) {
@@ -110,12 +110,12 @@ func (gateway *Gateway) Logout(w http.ResponseWriter, r *http.Request) {
 	refreshToken, hasRefreshToken := gateway.refreshToken(r)
 	var logoutErr error
 	if hasRefreshToken {
-		workspaceID, ok := gateway.refreshSessionWorkspaceID(w, r, scope.WorkspaceID, refreshToken)
+		tenantID, ok := gateway.refreshSessionTenantID(w, r, scope.TenantID, refreshToken)
 		if !ok {
 			return
 		}
 		logoutErr = gateway.binding.Authentication().LogoutSession(r.Context(), identity.LogoutRequest{
-			WorkspaceID: workspaceID, ApplicationKey: gateway.config.ApplicationKey, RefreshToken: refreshToken,
+			TenantID: tenantID, ApplicationKey: gateway.config.ApplicationKey, RefreshToken: refreshToken,
 		})
 	}
 	gateway.clearRefreshCookie(w)
@@ -128,7 +128,7 @@ func (gateway *Gateway) Logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (gateway *Gateway) Session(w http.ResponseWriter, r *http.Request) {
-	if gateway.rejectNonWorkspaceBoundary(w, r) {
+	if gateway.rejectNonTenantBoundary(w, r) {
 		return
 	}
 	token := bearerToken(r.Header.Get("Authorization"))
@@ -141,13 +141,13 @@ func (gateway *Gateway) Session(w http.ResponseWriter, r *http.Request) {
 		gateway.writeError(w, r, err)
 		return
 	}
-	if gateway.hasExplicitWorkspace(r, "") {
-		workspaceID, ok := gateway.workspaceID(w, r, "")
+	if gateway.hasExplicitTenant(r, "") {
+		tenantID, ok := gateway.tenantID(w, r, "")
 		if !ok {
 			return
 		}
-		if session.WorkspaceID != workspaceID {
-			gateway.writeCode(w, r, http.StatusBadRequest, "identity.workspace_scope_mismatch")
+		if session.TenantID != tenantID {
+			gateway.writeCode(w, r, http.StatusBadRequest, "identity.tenant_scope_mismatch")
 			return
 		}
 	}

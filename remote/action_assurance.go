@@ -11,10 +11,10 @@ import (
 type actionAssurance struct{ client *client }
 
 func (adapter actionAssurance) BeginActionAssurance(ctx context.Context, request identity.BeginActionAssuranceRequest) (identity.ProviderChallenge, error) {
-	if err := (authentication{client: adapter.client}).requireWorkspace(request.WorkspaceID); err != nil {
+	if err := (authentication{client: adapter.client}).requireTenant(request.TenantID); err != nil {
 		return identity.ProviderChallenge{}, err
 	}
-	request.WorkspaceID = identity.WorkspaceID(adapter.client.resolveWorkspace(string(request.WorkspaceID)))
+	request.TenantID = identity.TenantID(adapter.client.resolveTenant(string(request.TenantID)))
 	if strings.TrimSpace(request.AccessToken) == "" {
 		return identity.ProviderChallenge{}, &identity.Error{Class: identity.ErrorClassForbidden, Code: "auth.token_required"}
 	}
@@ -24,10 +24,10 @@ func (adapter actionAssurance) BeginActionAssurance(ctx context.Context, request
 }
 
 func (adapter actionAssurance) VerifyActionAssurance(ctx context.Context, request identity.VerifyActionAssuranceRequest) (identity.ActionAssuranceReceipt, error) {
-	if err := (authentication{client: adapter.client}).requireWorkspace(request.WorkspaceID); err != nil {
+	if err := (authentication{client: adapter.client}).requireTenant(request.TenantID); err != nil {
 		return identity.ActionAssuranceReceipt{}, err
 	}
-	request.WorkspaceID = identity.WorkspaceID(adapter.client.resolveWorkspace(string(request.WorkspaceID)))
+	request.TenantID = identity.TenantID(adapter.client.resolveTenant(string(request.TenantID)))
 	request.Provider, request.State, request.Code = strings.TrimSpace(request.Provider), strings.TrimSpace(request.State), strings.TrimSpace(request.Code)
 	if strings.TrimSpace(request.AccessToken) == "" || request.Provider == "" || request.State == "" || request.Code == "" {
 		return identity.ActionAssuranceReceipt{}, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "auth.action_assurance_verify_request_invalid"}
@@ -38,10 +38,10 @@ func (adapter actionAssurance) VerifyActionAssurance(ctx context.Context, reques
 }
 
 func (adapter actionAssurance) ValidateActionAssuranceReceipt(ctx context.Context, request identity.ValidateActionAssuranceReceiptRequest) (identity.ActionAssuranceReceipt, error) {
-	if err := (authentication{client: adapter.client}).requireWorkspace(request.WorkspaceID); err != nil {
+	if err := (authentication{client: adapter.client}).requireTenant(request.TenantID); err != nil {
 		return identity.ActionAssuranceReceipt{}, err
 	}
-	request.WorkspaceID = identity.WorkspaceID(adapter.client.resolveWorkspace(string(request.WorkspaceID)))
+	request.TenantID = identity.TenantID(adapter.client.resolveTenant(string(request.TenantID)))
 	if strings.TrimSpace(request.AccessToken) == "" || strings.TrimSpace(request.Token) == "" || !request.SubjectID.Valid() {
 		return identity.ActionAssuranceReceipt{}, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "auth.action_assurance_receipt_request_invalid"}
 	}

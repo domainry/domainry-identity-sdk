@@ -10,7 +10,7 @@ import (
 	identity "github.com/domainry/domainry-identity-sdk"
 )
 
-// Bind scopes delegate to exactly one workspace and application key. Both the
+// Bind scopes delegate to exactly one tenant and application key. Both the
 // in-process module factory and the remote SaaS factory use this wrapper.
 func Bind(delegate identity.Binding, application identity.ApplicationRef) (identity.Binding, error) {
 	return bind(delegate, application, nil)
@@ -18,7 +18,7 @@ func Bind(delegate identity.Binding, application identity.ApplicationRef) (ident
 
 // BindGlobal binds one SaaS application without pinning it to a tenant. The
 // tenant is resolved from each authenticated request; installation-global
-// catalog publication needs no Workspace at all.
+// catalog publication needs no Tenant at all.
 func BindGlobal(delegate identity.Binding, applicationKey identity.ApplicationKey) (identity.Binding, error) {
 	applicationKey = identity.ApplicationKey(strings.TrimSpace(string(applicationKey)))
 	if delegate == nil || !applicationKey.Valid() {
@@ -31,24 +31,24 @@ func BindGlobal(delegate identity.Binding, applicationKey identity.ApplicationKe
 	descriptor.Audience = string(applicationKey)
 	scoped := &binding{
 		delegate: delegate, application: identity.ApplicationRef{ApplicationKey: applicationKey},
-		descriptor: descriptor, dynamicWorkspace: true,
+		descriptor: descriptor, dynamicTenant: true,
 	}
 	return wrapBinding(scoped), nil
 }
 
-// BindWithWorkspaceResolver enables host-authorized installation scopes.
-// The ordinary Bind contract remains strictly single-workspace.
-func BindWithWorkspaceResolver(delegate identity.Binding, application identity.ApplicationRef, resolver identity.WorkspaceResolver) (identity.Binding, error) {
+// BindWithTenantResolver enables host-authorized installation scopes.
+// The ordinary Bind contract remains strictly single-tenant.
+func BindWithTenantResolver(delegate identity.Binding, application identity.ApplicationRef, resolver identity.TenantResolver) (identity.Binding, error) {
 	if resolver == nil {
-		return nil, scopeError(identity.ErrorClassBadRequest, "identity.workspace_resolver_required")
+		return nil, scopeError(identity.ErrorClassBadRequest, "identity.tenant_resolver_required")
 	}
 	return bind(delegate, application, resolver)
 }
 
-func bind(delegate identity.Binding, application identity.ApplicationRef, resolver identity.WorkspaceResolver) (identity.Binding, error) {
-	application.WorkspaceID = identity.WorkspaceID(strings.TrimSpace(string(application.WorkspaceID)))
+func bind(delegate identity.Binding, application identity.ApplicationRef, resolver identity.TenantResolver) (identity.Binding, error) {
+	application.TenantID = identity.TenantID(strings.TrimSpace(string(application.TenantID)))
 	application.ApplicationKey = identity.ApplicationKey(strings.TrimSpace(string(application.ApplicationKey)))
-	if delegate == nil || !application.WorkspaceID.Valid() || !application.ApplicationKey.Valid() {
+	if delegate == nil || !application.TenantID.Valid() || !application.ApplicationKey.Valid() {
 		return nil, scopeError(identity.ErrorClassBadRequest, "identity.application_scope_invalid")
 	}
 	descriptor := delegate.Descriptor()
@@ -71,15 +71,15 @@ func wrapBinding(scoped *binding) identity.Binding {
 }
 
 type binding struct {
-	resolver         identity.WorkspaceResolver
-	delegate         identity.Binding
-	application      identity.ApplicationRef
-	descriptor       identity.Descriptor
-	dynamicWorkspace bool
+	resolver      identity.TenantResolver
+	delegate      identity.Binding
+	application   identity.ApplicationRef
+	descriptor    identity.Descriptor
+	dynamicTenant bool
 }
 
 func (value *binding) Descriptor() identity.Descriptor { return value.descriptor }
-func (value *binding) IsGlobalApplication() bool       { return value.dynamicWorkspace }
+func (value *binding) IsGlobalApplication() bool       { return value.dynamicTenant }
 func (value *binding) Authentication() identity.Authentication {
 	return authentication{binding: value}
 }
@@ -116,32 +116,32 @@ func (value *binding) Credentials() identity.CredentialManager {
 }
 func (value *binding) Close(ctx context.Context) error { return value.delegate.Close(ctx) }
 
-func (value *binding) workspace(ctx context.Context, input identity.WorkspaceID) (identity.WorkspaceID, error) {
-	input = identity.WorkspaceID(strings.TrimSpace(string(input)))
+func (value *binding) tenant(ctx context.Context, input identity.TenantID) (identity.TenantID, error) {
+	input = identity.TenantID(strings.TrimSpace(string(input)))
 	if input == "" {
-		input = identity.WorkspaceID(requestcontext.WorkspaceID(ctx))
+		input = identity.TenantID(requestcontext.TenantID(ctx))
 	}
-	if value.dynamicWorkspace {
+	if value.dynamicTenant {
 		if input == "" || input.Valid() {
 			return input, nil
 		}
-		return "", scopeError(identity.ErrorClassBadRequest, "identity.workspace_scope_invalid")
+		return "", scopeError(identity.ErrorClassBadRequest, "identity.tenant_scope_invalid")
 	}
 	if value.resolver != nil {
-		resolved, err := value.resolveWorkspace(ctx, input)
+		resolved, err := value.resolveTenant(ctx, input)
 		if err != nil {
 			return "", err
 		}
 		if resolved != input {
-			return "", scopeError(identity.ErrorClassForbidden, "auth.workspace_mismatch")
+			return "", scopeError(identity.ErrorClassForbidden, "auth.tenant_mismatch")
 		}
 		return resolved, nil
 	}
 	if input == "" {
-		return value.application.WorkspaceID, nil
+		return value.application.TenantID, nil
 	}
-	if input != value.application.WorkspaceID {
-		return "", scopeError(identity.ErrorClassForbidden, "auth.workspace_mismatch")
+	if input != value.application.TenantID {
+		return "", scopeError(identity.ErrorClassForbidden, "auth.tenant_mismatch")
 	}
 	return input, nil
 }
@@ -158,7 +158,7 @@ func (value *binding) applicationKey(input identity.ApplicationKey) (identity.Ap
 }
 
 func (value *binding) applicationScope(ctx context.Context, input identity.ApplicationScope) (identity.ApplicationScope, error) {
-	workspaceID, err := value.workspace(ctx, input.WorkspaceID)
+	tenantID, err := value.tenant(ctx, input.TenantID)
 	if err != nil {
 		return identity.ApplicationScope{}, err
 	}
@@ -166,18 +166,18 @@ func (value *binding) applicationScope(ctx context.Context, input identity.Appli
 	if err != nil {
 		return identity.ApplicationScope{}, err
 	}
-	input.WorkspaceID, input.ApplicationKey = workspaceID, applicationKey
+	input.TenantID, input.ApplicationKey = tenantID, applicationKey
 	return input, nil
 }
 
-func (value *binding) resolveWorkspace(ctx context.Context, input identity.WorkspaceID) (identity.WorkspaceID, error) {
+func (value *binding) resolveTenant(ctx context.Context, input identity.TenantID) (identity.TenantID, error) {
 	if value.resolver == nil {
-		return value.workspace(ctx, input)
+		return value.tenant(ctx, input)
 	}
 	if !input.Valid() {
 		return "", scopeError(identity.ErrorClassForbidden, "auth.invalid_credentials")
 	}
-	resolved, err := value.scopedWorkspaceResolution(ctx, input)
+	resolved, err := value.scopedTenantResolution(ctx, input)
 	if err != nil || !resolved.Valid() {
 		return "", scopeError(identity.ErrorClassForbidden, "auth.invalid_credentials")
 	}
@@ -190,24 +190,24 @@ func (value *binding) verifyAccessToken(ctx context.Context, accessToken string)
 	})
 }
 
-func (value *binding) verifySession(ctx context.Context, session identity.AuthSession, expected identity.WorkspaceID) error {
+func (value *binding) verifySession(ctx context.Context, session identity.AuthSession, expected identity.TenantID) error {
 	if expected == "" {
-		expected = identity.WorkspaceID(session.WorkspaceID)
+		expected = identity.TenantID(session.TenantID)
 	}
-	if identity.WorkspaceID(strings.TrimSpace(session.WorkspaceID)) != expected || strings.TrimSpace(session.AccessToken) == "" {
+	if identity.TenantID(strings.TrimSpace(session.TenantID)) != expected || strings.TrimSpace(session.AccessToken) == "" {
 		return scopeError(identity.ErrorClassUnavailable, "identity.session_scope_invalid")
 	}
 	verified, err := value.verifyAccessToken(ctx, session.AccessToken)
 	if err != nil {
 		return err
 	}
-	if verified.WorkspaceID != expected || verified.Audience != value.application.ApplicationKey {
+	if verified.TenantID != expected || verified.Audience != value.application.ApplicationKey {
 		return scopeError(identity.ErrorClassUnavailable, "identity.session_scope_invalid")
 	}
 	return nil
 }
 
-func (value *binding) verifyAuthenticationOutcome(ctx context.Context, outcome identity.AuthenticationOutcome, expected identity.WorkspaceID) error {
+func (value *binding) verifyAuthenticationOutcome(ctx context.Context, outcome identity.AuthenticationOutcome, expected identity.TenantID) error {
 	switch outcome.Status {
 	case identity.AuthenticationStatusAuthenticated:
 		if outcome.Session == nil {

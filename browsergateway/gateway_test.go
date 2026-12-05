@@ -150,10 +150,10 @@ func (authentication *testAuthentication) LogoutSession(_ context.Context, reque
 }
 func (authentication *testAuthentication) CurrentSession(_ context.Context, request identity.CurrentSessionRequest) (identity.SessionView, error) {
 	authentication.currentRequest = request
-	if authentication.currentSession.WorkspaceID.Valid() {
+	if authentication.currentSession.TenantID.Valid() {
 		return authentication.currentSession, nil
 	}
-	return identity.SessionView{WorkspaceID: "workspace-primary", SubjectID: "user-1"}, nil
+	return identity.SessionView{TenantID: "tenant-primary", SubjectID: "user-1"}, nil
 }
 
 type testCredentials struct{}
@@ -169,15 +169,15 @@ func (testCredentials) RevokeSessions(context.Context, identity.RevokeSessionsRe
 }
 
 func fakeAuthSession(refreshToken string) identity.AuthSession {
-	return identity.AuthSession{WorkspaceID: "workspace-primary", AccessToken: "access", RefreshToken: refreshToken, TokenType: "Bearer"}
+	return identity.AuthSession{TenantID: "tenant-primary", AccessToken: "access", RefreshToken: refreshToken, TokenType: "Bearer"}
 }
 
 func newTestGateway(t *testing.T, authentication *testAuthentication) *http.ServeMux {
 	t.Helper()
 	gateway, err := New(testBinding{auth: authentication, external: &testExternalAccounts{}}, Config{
-		ApplicationKey:     "identity-admin",
-		DefaultWorkspaceID: "workspace-primary",
-		Cookie:             CookieConfig{Path: "/browser/auth", Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: time.Hour},
+		ApplicationKey:  "identity-admin",
+		DefaultTenantID: "tenant-primary",
+		Cookie:          CookieConfig{Path: "/browser/auth", Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: time.Hour},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func TestExternalAccountLinkUsesServerApplicationBinding(t *testing.T) {
 	authentication := &testAuthentication{}
 	external := &testExternalAccounts{}
 	gateway, err := New(testBinding{auth: authentication, external: external}, Config{
-		ApplicationKey: "identity-admin", DefaultWorkspaceID: "workspace-primary",
+		ApplicationKey: "identity-admin", DefaultTenantID: "tenant-primary",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -210,7 +210,7 @@ func TestExternalAccountLinkUsesServerApplicationBinding(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
-	if external.startRequest.ApplicationKey != "identity-admin" || external.startRequest.WorkspaceID != "workspace-primary" || external.startRequest.AccessToken != "browser-access" || external.startRequest.Provider != "feishu" {
+	if external.startRequest.ApplicationKey != "identity-admin" || external.startRequest.TenantID != "tenant-primary" || external.startRequest.AccessToken != "browser-access" || external.startRequest.Provider != "feishu" {
 		t.Fatalf("start request=%#v", external.startRequest)
 	}
 
@@ -221,22 +221,22 @@ func TestExternalAccountLinkUsesServerApplicationBinding(t *testing.T) {
 	}
 }
 
-func TestGatewayRequiresAnInitializedWorkspace(t *testing.T) {
-	for _, workspaceID := range []identity.WorkspaceID{"", "default"} {
-		if _, err := New(testBinding{auth: &testAuthentication{}}, Config{ApplicationKey: "identity-admin", DefaultWorkspaceID: workspaceID}); err == nil {
-			t.Fatalf("workspace %q was accepted", workspaceID)
+func TestGatewayRequiresAnInitializedTenant(t *testing.T) {
+	for _, tenantID := range []identity.TenantID{"", "default"} {
+		if _, err := New(testBinding{auth: &testAuthentication{}}, Config{ApplicationKey: "identity-admin", DefaultTenantID: tenantID}); err == nil {
+			t.Fatalf("tenant %q was accepted", tenantID)
 		}
 	}
 }
 
-func TestGatewayResolvesOmittedPasswordLoginWorkspaceWithoutExposingASelector(t *testing.T) {
+func TestGatewayResolvesOmittedPasswordLoginTenantWithoutExposingASelector(t *testing.T) {
 	authentication := &testAuthentication{}
 	gateway, err := New(testBinding{auth: authentication}, Config{
-		ApplicationKey:           "identity-admin",
-		RequireExplicitWorkspace: true,
-		ResolvePasswordLoginWorkspace: func(_ context.Context, login string) (identity.WorkspaceID, bool, error) {
+		ApplicationKey:        "identity-admin",
+		RequireExplicitTenant: true,
+		ResolvePasswordLoginTenant: func(_ context.Context, login string) (identity.TenantID, bool, error) {
 			if login == "admin@example.test" {
-				return "workspace-primary", true, nil
+				return "tenant-primary", true, nil
 			}
 			return "", false, nil
 		},
@@ -252,7 +252,7 @@ func TestGatewayResolvesOmittedPasswordLoginWorkspaceWithoutExposingASelector(t 
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(`{"login":"admin@example.test","password":"secret"}`))
 	mux.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || authentication.loginRequest.WorkspaceID != "workspace-primary" {
+	if response.Code != http.StatusOK || authentication.loginRequest.TenantID != "tenant-primary" {
 		t.Fatalf("status=%d request=%#v body=%s", response.Code, authentication.loginRequest, response.Body.String())
 	}
 
@@ -268,8 +268,8 @@ func TestGatewayKeepsRefreshCredentialInHTTPOnlyCookie(t *testing.T) {
 	authentication := &testAuthentication{}
 	mux := newTestGateway(t, authentication)
 	response := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/browser/auth/login", strings.NewReader(`{"workspace_id":"workspace-primary","login":"admin","password":"secret"}`))
-	request.Header.Set("X-Workspace-ID", "workspace-primary")
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/login", strings.NewReader(`{"tenant_id":"tenant-primary","login":"admin","password":"secret"}`))
+	request.Header.Set("X-Tenant-ID", "tenant-primary")
 	mux.ServeHTTP(response, request)
 
 	if response.Code != http.StatusOK {
@@ -286,7 +286,7 @@ func TestGatewayKeepsRefreshCredentialInHTTPOnlyCookie(t *testing.T) {
 		}
 		t.Fatalf("cookies=%#v", cookies)
 	}
-	if authentication.loginRequest.ApplicationKey != "identity-admin" || authentication.loginRequest.WorkspaceID != "workspace-primary" {
+	if authentication.loginRequest.ApplicationKey != "identity-admin" || authentication.loginRequest.TenantID != "tenant-primary" {
 		t.Fatalf("login request=%#v", authentication.loginRequest)
 	}
 }
@@ -295,14 +295,14 @@ func TestGatewayCreatesLDAPBrowserSessionWithoutExposingApplicationScope(t *test
 	authentication := &testAuthentication{}
 	mux := newTestGateway(t, authentication)
 	response := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/browser/auth/providers/ldap/login", strings.NewReader(`{"workspace_id":"workspace-primary","login":"alice","password":"directory-secret"}`))
-	request.Header.Set("X-Workspace-ID", "workspace-primary")
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/providers/ldap/login", strings.NewReader(`{"tenant_id":"tenant-primary","login":"alice","password":"directory-secret"}`))
+	request.Header.Set("X-Tenant-ID", "tenant-primary")
 	mux.ServeHTTP(response, request)
 	if response.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 	requestValue := authentication.providerPasswordRequest
-	if requestValue.Provider != "ldap" || requestValue.Login != "alice" || requestValue.Password != "directory-secret" || requestValue.WorkspaceID != "workspace-primary" || requestValue.ApplicationKey != "identity-admin" {
+	if requestValue.Provider != "ldap" || requestValue.Login != "alice" || requestValue.Password != "directory-secret" || requestValue.TenantID != "tenant-primary" || requestValue.ApplicationKey != "identity-admin" {
 		t.Fatalf("provider password request=%#v", requestValue)
 	}
 	cookies := response.Result().Cookies()
@@ -314,7 +314,7 @@ func TestGatewayCreatesLDAPBrowserSessionWithoutExposingApplicationScope(t *test
 func TestGatewayAuthorizesRegisteredApplicationFromExistingCookie(t *testing.T) {
 	var captured identity.BrowserAuthorizationRequest
 	gateway, err := New(testBinding{auth: &testAuthentication{}, ssoRequest: &captured}, Config{
-		ApplicationKey: "identity-admin", DefaultWorkspaceID: "workspace-primary",
+		ApplicationKey: "identity-admin", DefaultTenantID: "tenant-primary",
 		Cookie: CookieConfig{Path: "/auth", Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: time.Hour},
 	})
 	if err != nil {
@@ -345,10 +345,10 @@ func TestGatewayAuthorizesRegisteredApplicationFromExistingCookie(t *testing.T) 
 
 func TestGatewayRejectsSessionWithoutRotatingRefreshCredential(t *testing.T) {
 	authentication := &testAuthentication{loginSession: identity.AuthSession{
-		WorkspaceID: "workspace-primary", AccessToken: "new-access", TokenType: "Bearer",
+		TenantID: "tenant-primary", AccessToken: "new-access", TokenType: "Bearer",
 	}}
 	mux := newTestGateway(t, authentication)
-	request := httptest.NewRequest(http.MethodPost, "/browser/auth/login", strings.NewReader(`{"workspace_id":"workspace-primary","login":"admin","password":"secret"}`))
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/login", strings.NewReader(`{"tenant_id":"tenant-primary","login":"admin","password":"secret"}`))
 	request.AddCookie(&http.Cookie{Name: DefaultRefreshCookieName, Value: "stale-refresh"})
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, request)
@@ -382,14 +382,14 @@ func TestGatewayRefreshAcceptsOnlyCookieCredential(t *testing.T) {
 	assertBrowserBodyOmitsLegacyCredentials(t, response.Body.Bytes())
 }
 
-func TestGatewayResolvesOmittedRefreshWorkspaceFromHTTPOnlyCredential(t *testing.T) {
+func TestGatewayResolvesOmittedRefreshTenantFromHTTPOnlyCredential(t *testing.T) {
 	authentication := &testAuthentication{}
 	gateway, err := New(testBinding{auth: authentication}, Config{
-		ApplicationKey:           "identity-admin",
-		RequireExplicitWorkspace: true,
-		ResolveRefreshSessionWorkspace: func(_ context.Context, refreshToken string) (identity.WorkspaceID, bool, error) {
+		ApplicationKey:        "identity-admin",
+		RequireExplicitTenant: true,
+		ResolveRefreshSessionTenant: func(_ context.Context, refreshToken string) (identity.TenantID, bool, error) {
 			if refreshToken == "known-refresh" {
-				return "workspace-primary", true, nil
+				return "tenant-primary", true, nil
 			}
 			return "", false, nil
 		},
@@ -406,7 +406,7 @@ func TestGatewayResolvesOmittedRefreshWorkspaceFromHTTPOnlyCredential(t *testing
 	request.AddCookie(&http.Cookie{Name: DefaultRefreshCookieName, Value: "known-refresh"})
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || authentication.refreshRequest.WorkspaceID != "workspace-primary" || authentication.refreshRequest.RefreshToken != "known-refresh" {
+	if response.Code != http.StatusOK || authentication.refreshRequest.TenantID != "tenant-primary" || authentication.refreshRequest.RefreshToken != "known-refresh" {
 		t.Fatalf("status=%d request=%#v body=%s", response.Code, authentication.refreshRequest, response.Body.String())
 	}
 
@@ -420,9 +420,9 @@ func TestGatewayResolvesOmittedRefreshWorkspaceFromHTTPOnlyCredential(t *testing
 	}
 }
 
-func TestGatewaySessionDerivesWorkspaceFromAccessTokenWhenSelectorIsOmitted(t *testing.T) {
-	authentication := &testAuthentication{currentSession: identity.SessionView{WorkspaceID: "workspace-primary", SubjectID: "user-1"}}
-	gateway, err := New(testBinding{auth: authentication}, Config{ApplicationKey: "identity-admin", RequireExplicitWorkspace: true})
+func TestGatewaySessionDerivesTenantFromAccessTokenWhenSelectorIsOmitted(t *testing.T) {
+	authentication := &testAuthentication{currentSession: identity.SessionView{TenantID: "tenant-primary", SubjectID: "user-1"}}
+	gateway, err := New(testBinding{auth: authentication}, Config{ApplicationKey: "identity-admin", RequireExplicitTenant: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -474,23 +474,23 @@ func TestGatewayAlwaysClearsBrowserCookieOnLogout(t *testing.T) {
 	if response.Code != http.StatusServiceUnavailable || len(cookies) != 1 || cookies[0].MaxAge >= 0 {
 		t.Fatalf("status=%d cookies=%#v body=%s", response.Code, cookies, response.Body.String())
 	}
-	if authentication.logoutRequest.RefreshToken != "cookie-refresh" || authentication.logoutRequest.WorkspaceID != "workspace-primary" {
+	if authentication.logoutRequest.RefreshToken != "cookie-refresh" || authentication.logoutRequest.TenantID != "tenant-primary" {
 		t.Fatalf("logout request=%#v", authentication.logoutRequest)
 	}
 }
 
-func TestGatewayRejectsLegacyTenantJSONAtEveryBrowserSessionEntry(t *testing.T) {
+func TestGatewayRejectsWorkspaceJSONAtEveryBrowserSessionEntry(t *testing.T) {
 	testCases := []struct {
 		name string
 		path string
 		body string
 	}{
-		{name: "password login", path: "/browser/auth/login", body: `{"login":"admin","password":"secret","tenant_id":"legacy"}`},
-		{name: "refresh", path: "/browser/auth/refresh", body: `{"tenant_id":"legacy"}`},
-		{name: "logout", path: "/browser/auth/logout", body: `{"tenant_id":"legacy"}`},
-		{name: "provider start", path: "/browser/auth/providers/sms/start", body: `{"phone":"+8613800000000","tenant_id":"legacy"}`},
-		{name: "provider verify", path: "/browser/auth/providers/sms/verify", body: `{"state":"state-1","code":"123456","tenant_id":"legacy"}`},
-		{name: "code exchange", path: "/browser/auth/code/exchange", body: `{"code":"code-1","return_url":"https://app.example.test/callback","tenant_id":"legacy"}`},
+		{name: "password login", path: "/browser/auth/login", body: `{"login":"admin","password":"secret","workspace_id":"business-workspace"}`},
+		{name: "refresh", path: "/browser/auth/refresh", body: `{"workspace_id":"business-workspace"}`},
+		{name: "logout", path: "/browser/auth/logout", body: `{"workspace_id":"business-workspace"}`},
+		{name: "provider start", path: "/browser/auth/providers/sms/start", body: `{"phone":"+8613800000000","workspace_id":"business-workspace"}`},
+		{name: "provider verify", path: "/browser/auth/providers/sms/verify", body: `{"state":"state-1","code":"123456","workspace_id":"business-workspace"}`},
+		{name: "code exchange", path: "/browser/auth/code/exchange", body: `{"code":"code-1","return_url":"https://app.example.test/callback","workspace_id":"business-workspace"}`},
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -504,7 +504,7 @@ func TestGatewayRejectsLegacyTenantJSONAtEveryBrowserSessionEntry(t *testing.T) 
 				t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 			}
 			if authentication.loginRequest.Login != "" || authentication.refreshRequest.RefreshToken != "" || authentication.logoutRequest.RefreshToken != "" || authentication.beginRequest.Phone != "" || authentication.verifyRequest.Code != "" || authentication.exchangeRequest.Code != "" {
-				t.Fatalf("legacy tenant reached authentication binding: %#v", authentication)
+				t.Fatalf("workspace selector reached authentication binding: %#v", authentication)
 			}
 		})
 	}
@@ -538,13 +538,13 @@ func TestGatewayRejectsJavaScriptRefreshCredentialAtEveryBrowserSessionMutation(
 	}
 }
 
-func TestGatewayRejectsLegacyTenantSelectorsOutsideJSON(t *testing.T) {
+func TestGatewayRejectsWorkspaceSelectorsOutsideJSON(t *testing.T) {
 	for _, testCase := range []struct {
 		name   string
 		path   string
 		header bool
 	}{
-		{name: "query", path: "/browser/auth/session?tenant_id=legacy"},
+		{name: "query", path: "/browser/auth/session?workspace_id=business-workspace"},
 		{name: "header", path: "/browser/auth/session", header: true},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -552,21 +552,21 @@ func TestGatewayRejectsLegacyTenantSelectorsOutsideJSON(t *testing.T) {
 			request := httptest.NewRequest(http.MethodGet, testCase.path, nil)
 			request.Header.Set("Authorization", "Bearer access")
 			if testCase.header {
-				request.Header.Set("X-Tenant-ID", "legacy")
+				request.Header.Set("X-Workspace-ID", "business-workspace")
 			}
 			response := httptest.NewRecorder()
 			newTestGateway(t, authentication).ServeHTTP(response, request)
 
-			if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "identity.workspace_scope_only") || authentication.currentRequest.AccessToken != "" {
+			if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "identity.tenant_scope_only") || authentication.currentRequest.AccessToken != "" {
 				t.Fatalf("status=%d request=%#v body=%s", response.Code, authentication.currentRequest, response.Body.String())
 			}
 		})
 	}
 }
 
-func TestGatewaySessionResponseIsWorkspaceOnly(t *testing.T) {
+func TestGatewaySessionResponseIsTenantOnly(t *testing.T) {
 	authentication := &testAuthentication{currentSession: identity.SessionView{
-		SessionID: "session-1", WorkspaceID: "workspace-primary", SubjectID: "user-1",
+		SessionID: "session-1", TenantID: "tenant-primary", SubjectID: "user-1",
 	}}
 	request := httptest.NewRequest(http.MethodGet, "/browser/auth/session", nil)
 	request.Header.Set("Authorization", "Bearer access")
@@ -579,54 +579,54 @@ func TestGatewaySessionResponseIsWorkspaceOnly(t *testing.T) {
 	assertBrowserBodyOmitsLegacyCredentials(t, response.Body.Bytes())
 }
 
-func TestGatewayFederatedRequestsDoNotPropagateLegacyTenantScope(t *testing.T) {
+func TestGatewayFederatedRequestsUseTenantScope(t *testing.T) {
 	authentication := &testAuthentication{}
 	mux := newTestGateway(t, authentication)
 
 	providers := httptest.NewRecorder()
 	mux.ServeHTTP(providers, httptest.NewRequest(http.MethodGet, "/browser/auth/providers", nil))
-	if providers.Code != http.StatusOK || authentication.providerQuery.WorkspaceID != "workspace-primary" {
+	if providers.Code != http.StatusOK || authentication.providerQuery.TenantID != "tenant-primary" {
 		t.Fatalf("providers status=%d query=%#v body=%s", providers.Code, authentication.providerQuery, providers.Body.String())
 	}
 
 	start := httptest.NewRecorder()
 	mux.ServeHTTP(start, httptest.NewRequest(http.MethodPost, "/browser/auth/providers/sms/start", strings.NewReader(`{"phone":"+8613800000000"}`)))
-	if start.Code != http.StatusOK || authentication.beginRequest.WorkspaceID != "workspace-primary" || authentication.beginRequest.ApplicationKey != "identity-admin" {
+	if start.Code != http.StatusOK || authentication.beginRequest.TenantID != "tenant-primary" || authentication.beginRequest.ApplicationKey != "identity-admin" {
 		t.Fatalf("start status=%d request=%#v body=%s", start.Code, authentication.beginRequest, start.Body.String())
 	}
 
 	verify := httptest.NewRecorder()
 	mux.ServeHTTP(verify, httptest.NewRequest(http.MethodPost, "/browser/auth/providers/sms/verify", strings.NewReader(`{"state":"state-1","code":"123456"}`)))
-	if verify.Code != http.StatusOK || authentication.verifyRequest.WorkspaceID != "workspace-primary" {
+	if verify.Code != http.StatusOK || authentication.verifyRequest.TenantID != "tenant-primary" {
 		t.Fatalf("verify status=%d request=%#v body=%s", verify.Code, authentication.verifyRequest, verify.Body.String())
 	}
 	assertBrowserBodyOmitsLegacyCredentials(t, verify.Body.Bytes())
 
 	exchange := httptest.NewRecorder()
 	mux.ServeHTTP(exchange, httptest.NewRequest(http.MethodPost, "/browser/auth/code/exchange", strings.NewReader(`{"code":"code-1","return_url":"https://app.example.test/callback","code_verifier":"browser-pkce-verifier"}`)))
-	if exchange.Code != http.StatusOK || authentication.exchangeRequest.WorkspaceID != "workspace-primary" || authentication.exchangeRequest.ApplicationKey != "identity-admin" || authentication.exchangeRequest.CodeVerifier != "browser-pkce-verifier" {
+	if exchange.Code != http.StatusOK || authentication.exchangeRequest.TenantID != "tenant-primary" || authentication.exchangeRequest.ApplicationKey != "identity-admin" || authentication.exchangeRequest.CodeVerifier != "browser-pkce-verifier" {
 		t.Fatalf("exchange status=%d request=%#v body=%s", exchange.Code, authentication.exchangeRequest, exchange.Body.String())
 	}
 	assertBrowserBodyOmitsLegacyCredentials(t, exchange.Body.Bytes())
 }
 
-func TestGatewaySessionRejectsWorkspaceMismatch(t *testing.T) {
-	authentication := &testAuthentication{currentSession: identity.SessionView{WorkspaceID: "workspace-secondary", SubjectID: "user-1"}}
+func TestGatewaySessionRejectsTenantMismatch(t *testing.T) {
+	authentication := &testAuthentication{currentSession: identity.SessionView{TenantID: "tenant-secondary", SubjectID: "user-1"}}
 	request := httptest.NewRequest(http.MethodGet, "/browser/auth/session", nil)
 	request.Header.Set("Authorization", "Bearer access")
-	request.Header.Set("X-Workspace-ID", "workspace-primary")
+	request.Header.Set("X-Tenant-ID", "tenant-primary")
 	response := httptest.NewRecorder()
 	newTestGateway(t, authentication).ServeHTTP(response, request)
-	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "identity.workspace_scope_mismatch") {
+	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "identity.tenant_scope_mismatch") {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 
-func TestGatewayProviderCallbackRejectsLegacyTenantSelector(t *testing.T) {
+func TestGatewayProviderCallbackRejectsWorkspaceSelector(t *testing.T) {
 	authentication := &testAuthentication{}
 	response := httptest.NewRecorder()
-	newTestGateway(t, authentication).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/browser/auth/providers/oidc/callback?tenant_id=legacy&code=provider-code", nil))
-	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "identity.workspace_scope_only") {
+	newTestGateway(t, authentication).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/browser/auth/providers/oidc/callback?workspace_id=business-workspace&code=provider-code", nil))
+	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "identity.tenant_scope_only") {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }
@@ -637,19 +637,19 @@ func assertBrowserBodyOmitsLegacyCredentials(t *testing.T, body []byte) {
 	if err := json.Unmarshal(body, &payload); err != nil {
 		t.Fatalf("decode browser response: %v body=%s", err, body)
 	}
-	if _, found := payload["tenant_id"]; found {
-		t.Fatalf("browser response exposed tenant_id: %s", body)
+	if _, found := payload["workspace_id"]; found {
+		t.Fatalf("browser response exposed workspace_id as an isolation boundary: %s", body)
 	}
 	if _, found := payload["refresh_token"]; found {
 		t.Fatalf("browser response exposed refresh_token: %s", body)
 	}
 }
 
-func TestGatewayRejectsWorkspaceConfusion(t *testing.T) {
+func TestGatewayRejectsTenantConfusion(t *testing.T) {
 	authentication := &testAuthentication{}
 	mux := newTestGateway(t, authentication)
-	request := httptest.NewRequest(http.MethodPost, "/browser/auth/login", strings.NewReader(`{"workspace_id":"workspace-b","login":"admin","password":"secret"}`))
-	request.Header.Set("X-Workspace-ID", "workspace-a")
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/login", strings.NewReader(`{"tenant_id":"tenant-b","login":"admin","password":"secret"}`))
+	request.Header.Set("X-Tenant-ID", "tenant-a")
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, request)
 	if response.Code != http.StatusBadRequest || authentication.loginRequest.Login != "" {

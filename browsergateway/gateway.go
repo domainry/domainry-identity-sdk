@@ -27,24 +27,24 @@ type CookieConfig struct {
 }
 
 type Config struct {
-	// AllowGlobalApplication lets a SaaS browser application omit a Workspace.
+	// AllowGlobalApplication lets a SaaS browser application omit a Tenant.
 	// Password login is then resolved by Identity's globally unique login name,
-	// while refresh/logout resolve the Workspace from the opaque credential.
+	// while refresh/logout resolve the Tenant from the opaque credential.
 	AllowGlobalApplication bool
-	// RequireExplicitWorkspace disables the single-workspace fallback for trusted host catalogs.
-	RequireExplicitWorkspace bool
-	// ResolvePasswordLoginWorkspace resolves an omitted login scope without
-	// exposing a Workspace selector in the browser. Implementations must return
-	// at most one active Workspace for a globally unique login name.
-	ResolvePasswordLoginWorkspace func(context.Context, string) (identity.WorkspaceID, bool, error)
-	// ResolveRefreshSessionWorkspace resolves an omitted browser session scope
+	// RequireExplicitTenant disables the single-tenant fallback for trusted host catalogs.
+	RequireExplicitTenant bool
+	// ResolvePasswordLoginTenant resolves an omitted login scope without
+	// exposing a Tenant selector in the browser. Implementations must return
+	// at most one active Tenant for a globally unique login name.
+	ResolvePasswordLoginTenant func(context.Context, string) (identity.TenantID, bool, error)
+	// ResolveRefreshSessionTenant resolves an omitted browser session scope
 	// from the opaque HttpOnly refresh credential. Implementations must fail
 	// closed when the credential is missing from the server or is ambiguous.
-	ResolveRefreshSessionWorkspace func(context.Context, string) (identity.WorkspaceID, bool, error)
-	ApplicationKey                 identity.ApplicationKey
-	DefaultWorkspaceID             identity.WorkspaceID
-	Cookie                         CookieConfig
-	MaxRequestBodySize             int64
+	ResolveRefreshSessionTenant func(context.Context, string) (identity.TenantID, bool, error)
+	ApplicationKey              identity.ApplicationKey
+	DefaultTenantID             identity.TenantID
+	Cookie                      CookieConfig
+	MaxRequestBodySize          int64
 }
 
 type Gateway struct {
@@ -59,8 +59,8 @@ func New(binding identity.Binding, config Config) (*Gateway, error) {
 	if !config.ApplicationKey.Valid() {
 		return nil, errors.New("Identity browser application key is required")
 	}
-	if !config.AllowGlobalApplication && !config.RequireExplicitWorkspace && !config.DefaultWorkspaceID.Valid() {
-		return nil, errors.New("Identity browser initialized workspace is required")
+	if !config.AllowGlobalApplication && !config.RequireExplicitTenant && !config.DefaultTenantID.Valid() {
+		return nil, errors.New("Identity browser initialized tenant is required")
 	}
 	if strings.TrimSpace(config.Cookie.Name) == "" {
 		config.Cookie.Name = DefaultRefreshCookieName

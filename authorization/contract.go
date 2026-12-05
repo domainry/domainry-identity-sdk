@@ -79,7 +79,7 @@ type AccessBundle struct {
 }
 
 type Subject struct {
-	WorkspaceID           WorkspaceID `json:"workspace_id"`
+	TenantID              TenantID    `json:"tenant_id"`
 	SubjectID             SubjectID   `json:"subject_id"`
 	OrgID                 string      `json:"org_id,omitempty"`
 	OrgScopeIDs           []string    `json:"org_scope_ids,omitempty"`

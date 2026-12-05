@@ -35,10 +35,10 @@ func TestProjectRolePermissionCarriesItsOwnClosedDataScope(t *testing.T) {
 
 func TestProjectRoleCatalogPreservesApplicationObjectCatalog(t *testing.T) {
 	catalog := ProjectRoleCatalog{
-		SourceOwner:                          "application:runtime",
-		Objects:                              json.RawMessage(`[{"key":"customer","fields":[{"key":"name"}]}]`),
-		Roles:                                []ProjectRoleDefinition{},
-		InitialWorkspaceAdministratorRoleKey: "crm_acceptance_admin",
+		SourceOwner:                       "application:runtime",
+		Objects:                           json.RawMessage(`[{"key":"customer","fields":[{"key":"name"}]}]`),
+		Roles:                             []ProjectRoleDefinition{},
+		InitialTenantAdministratorRoleKey: "crm_acceptance_admin",
 	}
 	payload, err := json.Marshal(catalog)
 	if err != nil {
@@ -48,7 +48,7 @@ func TestProjectRoleCatalogPreservesApplicationObjectCatalog(t *testing.T) {
 	if err := json.Unmarshal(payload, &roundTrip); err != nil {
 		t.Fatal(err)
 	}
-	if roundTrip.InitialWorkspaceAdministratorRoleKey != "" || strings.Contains(string(payload), "crm_acceptance_admin") {
+	if roundTrip.InitialTenantAdministratorRoleKey != "" || strings.Contains(string(payload), "crm_acceptance_admin") {
 		t.Fatalf("trusted bootstrap role leaked through JSON: %s", payload)
 	}
 	var objects []struct {
@@ -66,7 +66,7 @@ func TestProjectRolePermissionCompilesClosedRelationalDataPolicy(t *testing.T) {
 	policy := ProjectDataPolicy{
 		Operator: ProjectDataPolicyAnd,
 		Children: []ProjectDataPolicy{
-			{Operator: ProjectDataPolicyEq, FieldKey: "workspace_id", SubjectClaim: ProjectSubjectClaimWorkspaceID},
+			{Operator: ProjectDataPolicyEq, FieldKey: "tenant_id", SubjectClaim: ProjectSubjectClaimTenantID},
 			{
 				Operator: ProjectDataPolicyIn,
 				Path:     []ProjectDataPolicyRelationSegment{{Direction: RelationForward, RelationFieldKey: "customer_id", TargetObjectKey: "customer"}},
@@ -82,7 +82,7 @@ func TestProjectRolePermissionCompilesClosedRelationalDataPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(predicate.All) != 2 || predicate.All[0].Fact != "workspace_id" || predicate.All[0].Operator != OperatorEqual || predicate.All[0].Value != "$subject.workspace_id" {
+	if len(predicate.All) != 2 || predicate.All[0].Fact != "tenant_id" || predicate.All[0].Operator != OperatorEqual || predicate.All[0].Value != "$subject.tenant_id" {
 		t.Fatalf("compiled direct predicate = %#v", predicate)
 	}
 	if got := predicate.All[1]; got.Fact != "organization_id" || got.Operator != OperatorIn || got.Value != "$subject.org_scope_ids" || len(got.Path) != 1 || got.Path[0].Reference != "customer_id" || got.Path[0].TargetResource != "customer" {

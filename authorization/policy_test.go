@@ -10,7 +10,7 @@ func TestAccessBundleCanonicalJSONIsOrderIndependent(t *testing.T) {
 	now := time.Date(2026, 8, 27, 1, 0, 0, 0, time.UTC)
 	first := AccessBundle{
 		ContractVersion: CurrentPolicyBundleVersion, AuthorizationRevision: "authz-1", ExpiresAt: now.Add(time.Hour),
-		Subject:        Subject{WorkspaceID: "workspace-1", SubjectID: "user-1", OrgID: "sales", OrgScopeIDs: []string{"sales-east", "sales"}, ReportingScopeUserIDs: []SubjectID{"user-2", "user-1"}},
+		Subject:        Subject{TenantID: "tenant-1", SubjectID: "user-1", OrgID: "sales", OrgScopeIDs: []string{"sales-east", "sales"}, ReportingScopeUserIDs: []SubjectID{"user-2", "user-1"}},
 		FunctionGrants: []FunctionGrant{{Resource: "order", Action: "update", Effect: EffectDeny}, {Resource: "order", Action: "read", Effect: EffectAllow}},
 		DataPolicies: []DataPolicy{
 			{Key: "team", Resource: "order", Action: "read", Effect: EffectAllow, DataScopes: []DataScope{DataScopeOrg, DataScopeOwner}, Predicate: Predicate{Any: []Predicate{{Fact: "team_id", Operator: OperatorIn, Value: []string{"team-b", "team-a"}}, {Fact: "owner_id", Operator: OperatorEqual, Value: "$subject.id"}}}},
@@ -53,7 +53,7 @@ func TestAccessBundleCanonicalJSONIsOrderIndependent(t *testing.T) {
 
 func TestAccessBundleRejectsAmbiguousEffectivePolicies(t *testing.T) {
 	now := time.Now().UTC()
-	base := AccessBundle{ContractVersion: CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute), Subject: Subject{WorkspaceID: "workspace", SubjectID: "user"}}
+	base := AccessBundle{ContractVersion: CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute), Subject: Subject{TenantID: "tenant", SubjectID: "user"}}
 	duplicateFunction := base
 	duplicateFunction.FunctionGrants = []FunctionGrant{{Resource: "order", Action: "read", Effect: EffectAllow}, {Resource: "order", Action: "read", Effect: EffectAllow}}
 	if err := duplicateFunction.Validate(now); err == nil {
@@ -106,7 +106,7 @@ func TestAccessBundleV2PreservesContextualAndRelationshipPolicy(t *testing.T) {
 	}
 	bundle := AccessBundle{
 		ContractVersion: CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute),
-		Subject:      Subject{WorkspaceID: "workspace", SubjectID: "user"},
+		Subject:      Subject{TenantID: "tenant", SubjectID: "user"},
 		DataPolicies: []DataPolicy{{Key: "owned-account", Resource: "invoice", Action: "read", Effect: EffectAllow, Predicate: predicate, AuditDenial: true}},
 		FieldPolicies: []FieldPolicy{{
 			Resource: "invoice", Field: "phone", Read: true, Masked: true, Reason: "personal data",

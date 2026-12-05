@@ -65,7 +65,7 @@ func (verifier *jwksVerifier) Verify(ctx context.Context, request identity.Verif
 	if !ok || !ed25519.Verify(key, []byte(signingInput), signature) {
 		return identity.VerifiedToken{}, &identity.Error{Class: identity.ErrorClassForbidden, Code: "identity.token_invalid"}
 	}
-	if claims.Issuer != verifier.issuer || string(claims.Audience) != verifier.audience || !claims.SubjectID.Valid() || !claims.WorkspaceID.Valid() || !claims.SessionID.Valid() || !claims.AuthorizationRevision.Valid() || strings.TrimSpace(claims.TokenID) == "" {
+	if claims.Issuer != verifier.issuer || string(claims.Audience) != verifier.audience || !claims.SubjectID.Valid() || !claims.TenantID.Valid() || !claims.SessionID.Valid() || !claims.AuthorizationRevision.Valid() || strings.TrimSpace(claims.TokenID) == "" {
 		return identity.VerifiedToken{}, &identity.Error{Class: identity.ErrorClassForbidden, Code: "identity.token_claims_invalid"}
 	}
 	now := verifier.now().UTC().Unix()
@@ -97,31 +97,27 @@ func decodeJWT(token string) (jwtHeader, identity.VerifiedToken, string, []byte,
 	}
 	var header jwtHeader
 	var wire struct {
-		Issuer         string                         `json:"iss"`
-		Audience       identity.ApplicationKey        `json:"aud"`
-		Subject        identity.SubjectID             `json:"sub"`
-		Workspace      identity.WorkspaceID           `json:"workspace_id"`
-		WorkspaceShort identity.WorkspaceID           `json:"wid"`
-		Session        identity.SessionID             `json:"sid"`
-		Revision       identity.AuthorizationRevision `json:"authz_revision"`
-		RevisionShort  identity.AuthorizationRevision `json:"arv"`
-		AuthTime       int64                          `json:"auth_time"`
-		Methods        []string                       `json:"amr"`
-		Assurance      string                         `json:"acr"`
-		IssuedAt       int64                          `json:"iat"`
-		ExpiresAt      int64                          `json:"exp"`
-		TokenID        string                         `json:"jti"`
+		Issuer        string                         `json:"iss"`
+		Audience      identity.ApplicationKey        `json:"aud"`
+		Subject       identity.SubjectID             `json:"sub"`
+		Tenant        identity.TenantID              `json:"tenant_id"`
+		Session       identity.SessionID             `json:"sid"`
+		Revision      identity.AuthorizationRevision `json:"authz_revision"`
+		RevisionShort identity.AuthorizationRevision `json:"arv"`
+		AuthTime      int64                          `json:"auth_time"`
+		Methods       []string                       `json:"amr"`
+		Assurance     string                         `json:"acr"`
+		IssuedAt      int64                          `json:"iat"`
+		ExpiresAt     int64                          `json:"exp"`
+		TokenID       string                         `json:"jti"`
 	}
 	if json.Unmarshal(headerBytes, &header) != nil || json.Unmarshal(payloadBytes, &wire) != nil {
 		return jwtHeader{}, identity.VerifiedToken{}, "", nil, errors.New("token json")
 	}
-	if wire.Workspace == "" {
-		wire.Workspace = wire.WorkspaceShort
-	}
 	if wire.Revision == "" {
 		wire.Revision = wire.RevisionShort
 	}
-	claims := identity.VerifiedToken{Issuer: wire.Issuer, Audience: wire.Audience, SubjectID: wire.Subject, WorkspaceID: wire.Workspace, SessionID: wire.Session, AuthorizationRevision: wire.Revision, AuthenticationTime: wire.AuthTime, AuthenticationMethods: wire.Methods, AssuranceLevel: wire.Assurance, IssuedAt: wire.IssuedAt, ExpiresAt: wire.ExpiresAt, TokenID: wire.TokenID}
+	claims := identity.VerifiedToken{Issuer: wire.Issuer, Audience: wire.Audience, SubjectID: wire.Subject, TenantID: wire.Tenant, SessionID: wire.Session, AuthorizationRevision: wire.Revision, AuthenticationTime: wire.AuthTime, AuthenticationMethods: wire.Methods, AssuranceLevel: wire.Assurance, IssuedAt: wire.IssuedAt, ExpiresAt: wire.ExpiresAt, TokenID: wire.TokenID}
 	return header, claims, parts[0] + "." + parts[1], signature, nil
 }
 

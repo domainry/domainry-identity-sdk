@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-type WorkspaceID string
+type TenantID string
 type SubjectID string
 type SessionID string
 type ApplicationKey string
@@ -13,7 +13,7 @@ type ResourceType string
 type Action string
 type AuthorizationRevision string
 
-func (value WorkspaceID) Valid() bool           { return validWorkspaceIdentifier(string(value)) }
+func (value TenantID) Valid() bool              { return validTenantIdentifier(string(value)) }
 func (value SubjectID) Valid() bool             { return validIdentifier(string(value)) }
 func (value SessionID) Valid() bool             { return validIdentifier(string(value)) }
 func (value ApplicationKey) Valid() bool        { return validIdentifier(string(value)) }
@@ -41,9 +41,9 @@ func validIdentifier(value string) bool {
 	return true
 }
 
-// validWorkspaceIdentifier rejects the historical "default" fallback.
-// The boundary must name a workspace that was explicitly initialized;
+// validTenantIdentifier rejects the historical "default" fallback.
+// The boundary must name a tenant that was explicitly initialized;
 // using a placeholder would silently collapse isolation.
-func validWorkspaceIdentifier(value string) bool {
+func validTenantIdentifier(value string) bool {
 	return validIdentifier(value) && !strings.EqualFold(strings.TrimSpace(value), "default")
 }

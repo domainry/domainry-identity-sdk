@@ -14,7 +14,7 @@ import (
 type Fixture struct {
 	Binding identity.Binding
 
-	WorkspaceID    identity.WorkspaceID
+	TenantID       identity.TenantID
 	ApplicationKey identity.ApplicationKey
 	Login          string
 	Password       string
@@ -43,37 +43,37 @@ func Run(t *testing.T, fixture Fixture) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	providers, err := fixture.Binding.Authentication().Providers(ctx, identity.ProviderQuery{WorkspaceID: fixture.WorkspaceID})
+	providers, err := fixture.Binding.Authentication().Providers(ctx, identity.ProviderQuery{TenantID: fixture.TenantID})
 	if err != nil || len(providers) == 0 {
 		t.Fatalf("providers=%+v err=%v", providers, err)
 	}
-	session, err := fixture.Binding.Authentication().LoginWithPassword(ctx, identity.PasswordLoginRequest{WorkspaceID: fixture.WorkspaceID, ApplicationKey: fixture.ApplicationKey, Login: fixture.Login, Password: fixture.Password})
+	session, err := fixture.Binding.Authentication().LoginWithPassword(ctx, identity.PasswordLoginRequest{TenantID: fixture.TenantID, ApplicationKey: fixture.ApplicationKey, Login: fixture.Login, Password: fixture.Password})
 	if err != nil || session.AccessToken == "" || session.RefreshToken == "" || session.SessionID == "" {
 		t.Fatalf("login session=%+v err=%v", session, err)
 	}
 	verified, err := fixture.Binding.Tokens().Verify(ctx, identity.VerifyTokenRequest{AccessToken: session.AccessToken, Issuer: descriptor.Issuer, Audience: fixture.ApplicationKey})
-	if err != nil || verified.WorkspaceID != fixture.WorkspaceID || verified.SubjectID == "" || verified.Audience != fixture.ApplicationKey {
+	if err != nil || verified.TenantID != fixture.TenantID || verified.SubjectID == "" || verified.Audience != fixture.ApplicationKey {
 		t.Fatalf("verified token=%+v err=%v", verified, err)
 	}
 	if _, err := fixture.Binding.Tokens().Verify(ctx, identity.VerifyTokenRequest{AccessToken: session.AccessToken, Issuer: descriptor.Issuer, Audience: fixture.ApplicationKey + "-other"}); err == nil {
 		t.Fatal("token verifier accepted a different application audience")
 	}
 	view, err := fixture.Binding.Authentication().CurrentSession(ctx, identity.CurrentSessionRequest{AccessToken: session.AccessToken})
-	if err != nil || view.WorkspaceID != verified.WorkspaceID || view.SubjectID != verified.SubjectID || view.SessionID != verified.SessionID {
+	if err != nil || view.TenantID != verified.TenantID || view.SubjectID != verified.SubjectID || view.SessionID != verified.SessionID {
 		t.Fatalf("current session=%+v token=%+v err=%v", view, verified, err)
 	}
 	rotated, err := fixture.Binding.Authentication().RefreshSession(ctx, identity.RefreshRequest{
-		WorkspaceID: fixture.WorkspaceID, ApplicationKey: fixture.ApplicationKey, SessionID: session.SessionID, RefreshToken: session.RefreshToken,
+		TenantID: fixture.TenantID, ApplicationKey: fixture.ApplicationKey, SessionID: session.SessionID, RefreshToken: session.RefreshToken,
 	})
 	if err != nil || rotated.AccessToken == "" || rotated.RefreshToken == "" || rotated.RefreshToken == session.RefreshToken || rotated.SessionID != session.SessionID {
 		t.Fatalf("rotated session=%+v err=%v", rotated, err)
 	}
 	verified, err = fixture.Binding.Tokens().Verify(ctx, identity.VerifyTokenRequest{AccessToken: rotated.AccessToken, Issuer: descriptor.Issuer, Audience: fixture.ApplicationKey})
-	if err != nil || verified.WorkspaceID != fixture.WorkspaceID || verified.SubjectID == "" || verified.SessionID != rotated.SessionID || verified.Audience != fixture.ApplicationKey {
+	if err != nil || verified.TenantID != fixture.TenantID || verified.SubjectID == "" || verified.SessionID != rotated.SessionID || verified.Audience != fixture.ApplicationKey {
 		t.Fatalf("rotated token=%+v err=%v", verified, err)
 	}
 	session = rotated
-	principal := identity.Principal{ContractVersion: identity.PrincipalContextContractVersion, Known: true, WorkspaceID: string(verified.WorkspaceID), UserID: string(verified.SubjectID), AuthorizationRevision: string(verified.AuthorizationRevision)}
+	principal := identity.Principal{ContractVersion: identity.PrincipalContextContractVersion, Known: true, TenantID: string(verified.TenantID), UserID: string(verified.SubjectID), AuthorizationRevision: string(verified.AuthorizationRevision)}
 	requestIdentity := identity.RequestIdentity{Principal: principal, AccessToken: session.AccessToken}
 	bundle, err := fixture.Binding.Authorization().ResolveAccess(ctx, identity.AccessBundleRequest{Identity: requestIdentity, ResourceType: fixture.Resource, Action: fixture.Action})
 	if err != nil || bundle.AuthorizationRevision != verified.AuthorizationRevision {
@@ -114,11 +114,11 @@ func Run(t *testing.T, fixture Fixture) {
 	if err != nil || !resolution.Principal.Known || resolution.Principal.UserID != string(verified.SubjectID) || resolution.AccessBundle.Subject.SubjectID != verified.SubjectID || resolution.AccessBundle.AuthorizationRevision != bundle.AuthorizationRevision {
 		t.Fatalf("principal resolution=%+v err=%v", resolution, err)
 	}
-	otherWorkspace := requestcontext.WithWorkspaceID(ctx, string(fixture.WorkspaceID)+"-other")
-	if _, err := fixture.Binding.Projection().ListUsers(otherWorkspace, identity.ProjectionQuery{}); err == nil {
-		t.Fatal("projection accepted a different application workspace")
+	otherTenant := requestcontext.WithTenantID(ctx, string(fixture.TenantID)+"-other")
+	if _, err := fixture.Binding.Projection().ListUsers(otherTenant, identity.ProjectionQuery{}); err == nil {
+		t.Fatal("projection accepted a different application tenant")
 	}
-	if err := fixture.Binding.Authentication().LogoutSession(ctx, identity.LogoutRequest{WorkspaceID: fixture.WorkspaceID, ApplicationKey: fixture.ApplicationKey, SessionID: session.SessionID, RefreshToken: session.RefreshToken}); err != nil {
+	if err := fixture.Binding.Authentication().LogoutSession(ctx, identity.LogoutRequest{TenantID: fixture.TenantID, ApplicationKey: fixture.ApplicationKey, SessionID: session.SessionID, RefreshToken: session.RefreshToken}); err != nil {
 		t.Fatalf("logout: %v", err)
 	}
 }

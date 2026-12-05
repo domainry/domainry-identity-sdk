@@ -86,8 +86,8 @@ func (adapter projectionClient) requireCredential(ctx context.Context) error {
 	if adapter.client == nil || strings.TrimSpace(adapter.client.serviceAccessToken) == "" {
 		return &identity.Error{Class: identity.ErrorClassUnavailable, Code: "identity.service_credential_required"}
 	}
-	workspaceID := identity.WorkspaceID(adapter.client.resolveWorkspace(requestWorkspaceID(ctx)))
-	if err := (authentication{client: adapter.client}).requireWorkspace(workspaceID); err != nil {
+	tenantID := identity.TenantID(adapter.client.resolveTenant(requestTenantID(ctx)))
+	if err := (authentication{client: adapter.client}).requireTenant(tenantID); err != nil {
 		return err
 	}
 	if _, err := adapter.client.resolveApplication(""); err != nil {
@@ -100,21 +100,21 @@ func (adapter projectionClient) normalizeScope(ctx context.Context, scope *ident
 	if err := adapter.requireCredential(ctx); err != nil {
 		return err
 	}
-	workspaceID := identity.WorkspaceID(adapter.client.resolveWorkspace(firstNonEmpty(string(scope.WorkspaceID), requestWorkspaceID(ctx))))
-	if err := (authentication{client: adapter.client}).requireWorkspace(workspaceID); err != nil {
+	tenantID := identity.TenantID(adapter.client.resolveTenant(firstNonEmpty(string(scope.TenantID), requestTenantID(ctx))))
+	if err := (authentication{client: adapter.client}).requireTenant(tenantID); err != nil {
 		return err
 	}
 	applicationKey, err := adapter.client.resolveApplication(string(scope.ApplicationKey))
 	if err != nil {
 		return err
 	}
-	scope.WorkspaceID = workspaceID
+	scope.TenantID = tenantID
 	scope.ApplicationKey = identity.ApplicationKey(applicationKey)
 	return nil
 }
 
-func requestWorkspaceID(ctx context.Context) string {
-	return strings.TrimSpace(requestcontext.WorkspaceID(ctx))
+func requestTenantID(ctx context.Context) string {
+	return strings.TrimSpace(requestcontext.TenantID(ctx))
 }
 
 func firstNonEmpty(values ...string) string {

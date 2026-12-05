@@ -114,14 +114,14 @@ func cachedOpaquePrincipalValid(entry CacheEntry, now time.Time) bool {
 }
 
 func validOpaquePrincipal(principal identity.Principal, now time.Time) bool {
-	if principal.ContractVersion != identity.PrincipalContextContractVersion || !principal.Known || strings.TrimSpace(principal.WorkspaceID) == "" || strings.TrimSpace(principal.UserID) == "" || principal.AccessBundle == nil {
+	if principal.ContractVersion != identity.PrincipalContextContractVersion || !principal.Known || strings.TrimSpace(principal.TenantID) == "" || strings.TrimSpace(principal.UserID) == "" || principal.AccessBundle == nil {
 		return false
 	}
 	bundle := principal.AccessBundle
 	if err := bundle.Validate(now); err != nil {
 		return false
 	}
-	return string(bundle.Subject.WorkspaceID) == principal.WorkspaceID &&
+	return string(bundle.Subject.TenantID) == principal.TenantID &&
 		string(bundle.Subject.SubjectID) == principal.UserID &&
 		string(bundle.AuthorizationRevision) == principal.AuthorizationRevision
 }

@@ -15,7 +15,7 @@ func TestInstallationAdministratorBootstrapContractHashAndTransportExclusion(t *
 	encoded, err := json.Marshal(InstallationAdministratorBootstrapRequest{
 		ContractVersion: CurrentInstallationAdministratorBootstrapContractVersion,
 		ContractHash:    CurrentInstallationAdministratorBootstrapContractHash,
-		InvocationID:    "bootstrap-admin", WorkspaceID: "workspace-secret",
+		InvocationID:    "bootstrap-admin", TenantID: "tenant-secret",
 		LoginID: "installation@example.test", Name: "Installation Admin",
 	})
 	if err != nil {

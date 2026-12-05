@@ -106,7 +106,7 @@ func WorkflowWorkloadReleaseID(digest string) string {
 }
 
 func (request ApplyWorkflowWorkloadBindingsRequest) Validate() error {
-	if !request.Application.WorkspaceID.Valid() || !request.Application.ApplicationKey.Valid() || strings.TrimSpace(request.ReleaseID) == "" || strings.TrimSpace(request.ReleaseDigest) == "" {
+	if !request.Application.TenantID.Valid() || !request.Application.ApplicationKey.Valid() || strings.TrimSpace(request.ReleaseID) == "" || strings.TrimSpace(request.ReleaseDigest) == "" {
 		return &Error{Class: ErrorClassBadRequest, Code: "identity.workflow_workload_release_invalid"}
 	}
 	seen := make(map[string]struct{}, len(request.Bindings))
@@ -153,7 +153,7 @@ func (request ApplyWorkflowWorkloadBindingsRequest) Validate() error {
 }
 
 func (request GetWorkflowWorkloadBindingRequest) Validate() error {
-	if !request.Application.WorkspaceID.Valid() || !request.Application.ApplicationKey.Valid() || strings.TrimSpace(request.WorkflowKey) == "" || strings.TrimSpace(request.DefinitionVersionID) == "" || strings.TrimSpace(request.ReleaseDigest) == "" {
+	if !request.Application.TenantID.Valid() || !request.Application.ApplicationKey.Valid() || strings.TrimSpace(request.WorkflowKey) == "" || strings.TrimSpace(request.DefinitionVersionID) == "" || strings.TrimSpace(request.ReleaseDigest) == "" {
 		return &Error{Class: ErrorClassBadRequest, Code: "identity.workflow_workload_lookup_invalid"}
 	}
 	return nil

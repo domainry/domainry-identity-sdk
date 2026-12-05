@@ -12,16 +12,16 @@ type externalAccounts struct {
 }
 
 func (value externalAccounts) ListExternalAccounts(ctx context.Context, request identity.ListExternalAccountsRequest) ([]identity.ExternalAccount, error) {
-	workspaceID, err := value.workspaceForAccessToken(ctx, request.WorkspaceID, request.AccessToken)
+	tenantID, err := value.tenantForAccessToken(ctx, request.TenantID, request.AccessToken)
 	if err != nil {
 		return nil, err
 	}
-	request.WorkspaceID = workspaceID
+	request.TenantID = tenantID
 	return value.delegate.ListExternalAccounts(ctx, request)
 }
 
 func (value externalAccounts) StartExternalAccountLink(ctx context.Context, request identity.StartExternalAccountLinkRequest) (identity.ProviderChallenge, error) {
-	workspaceID, err := value.workspaceForAccessToken(ctx, request.WorkspaceID, request.AccessToken)
+	tenantID, err := value.tenantForAccessToken(ctx, request.TenantID, request.AccessToken)
 	if err != nil {
 		return identity.ProviderChallenge{}, err
 	}
@@ -29,21 +29,21 @@ func (value externalAccounts) StartExternalAccountLink(ctx context.Context, requ
 	if err != nil {
 		return identity.ProviderChallenge{}, err
 	}
-	request.WorkspaceID, request.ApplicationKey = workspaceID, applicationKey
+	request.TenantID, request.ApplicationKey = tenantID, applicationKey
 	return value.delegate.StartExternalAccountLink(ctx, request)
 }
 
 func (value externalAccounts) UnbindExternalAccount(ctx context.Context, request identity.UnbindExternalAccountRequest) error {
-	workspaceID, err := value.workspaceForAccessToken(ctx, request.WorkspaceID, request.AccessToken)
+	tenantID, err := value.tenantForAccessToken(ctx, request.TenantID, request.AccessToken)
 	if err != nil {
 		return err
 	}
-	request.WorkspaceID = workspaceID
+	request.TenantID = tenantID
 	return value.delegate.UnbindExternalAccount(ctx, request)
 }
 
-func (value externalAccounts) workspaceForAccessToken(ctx context.Context, requested identity.WorkspaceID, accessToken string) (identity.WorkspaceID, error) {
-	workspaceID, err := value.binding.workspace(ctx, requested)
+func (value externalAccounts) tenantForAccessToken(ctx context.Context, requested identity.TenantID, accessToken string) (identity.TenantID, error) {
+	tenantID, err := value.binding.tenant(ctx, requested)
 	if err != nil {
 		return "", err
 	}
@@ -51,10 +51,10 @@ func (value externalAccounts) workspaceForAccessToken(ctx context.Context, reque
 	if err != nil {
 		return "", err
 	}
-	if verified.WorkspaceID != workspaceID {
-		return "", scopeError(identity.ErrorClassForbidden, "auth.workspace_mismatch")
+	if verified.TenantID != tenantID {
+		return "", scopeError(identity.ErrorClassForbidden, "auth.tenant_mismatch")
 	}
-	return workspaceID, nil
+	return tenantID, nil
 }
 
 var _ identity.ExternalAccountManager = externalAccounts{}

@@ -25,5 +25,5 @@ func ScopeFromContext(ctx context.Context) (identity.ApplicationScope, bool) {
 		return identity.ApplicationScope{}, false
 	}
 	scope, ok := ctx.Value(scopeContextKey{}).(identity.ApplicationScope)
-	return scope, ok && scope.WorkspaceID.Valid() && scope.ApplicationKey.Valid()
+	return scope, ok && scope.TenantID.Valid() && scope.ApplicationKey.Valid()
 }

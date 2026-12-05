@@ -2,13 +2,13 @@ package identity
 
 import "testing"
 
-func TestWorkspaceBoundaryRejectsHistoricalDefaultPlaceholder(t *testing.T) {
+func TestTenantBoundaryRejectsHistoricalDefaultPlaceholder(t *testing.T) {
 	for _, value := range []string{"default", " DEFAULT ", "Default"} {
-		if WorkspaceID(value).Valid() {
-			t.Fatalf("workspace placeholder %q is valid", value)
+		if TenantID(value).Valid() {
+			t.Fatalf("tenant placeholder %q is valid", value)
 		}
 	}
-	if !WorkspaceID("workspace-primary").Valid() {
-		t.Fatal("explicit initialized workspace boundary are invalid")
+	if !TenantID("tenant-primary").Valid() {
+		t.Fatal("explicit initialized tenant boundary are invalid")
 	}
 }

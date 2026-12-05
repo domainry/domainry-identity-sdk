@@ -15,7 +15,7 @@ const PrincipalContextContractVersion = "domainry-principal-context-v2"
 type Principal struct {
 	ContractVersion       string   `json:"contract_version"`
 	Known                 bool     `json:"known"`
-	WorkspaceID           string   `json:"workspace_id"`
+	TenantID              string   `json:"tenant_id"`
 	UserID                string   `json:"user_id"`
 	RoleKey               string   `json:"role_key,omitempty"`
 	AuthorizationRevision string   `json:"authorization_revision,omitempty"`

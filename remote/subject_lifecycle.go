@@ -16,9 +16,9 @@ func (value systemSubjects) invoke(ctx context.Context, operation string, reques
 	if err := (projectionClient{client: value.client}).requireCredential(ctx); err != nil {
 		return nil, err
 	}
-	expectedWorkspace := value.client.resolveWorkspace(requestWorkspaceID(ctx))
-	if request.WorkspaceID != expectedWorkspace || !identity.WorkspaceID(request.WorkspaceID).Valid() {
-		return nil, &identity.Error{Class: identity.ErrorClassForbidden, Code: "auth.workspace_mismatch"}
+	expectedTenant := value.client.resolveTenant(requestTenantID(ctx))
+	if request.TenantID != expectedTenant || !identity.TenantID(request.TenantID).Valid() {
+		return nil, &identity.Error{Class: identity.ErrorClassForbidden, Code: "auth.tenant_mismatch"}
 	}
 	if strings.TrimSpace(request.SubjectID) == "" {
 		return nil, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "identity.subject_id_invalid"}
@@ -30,11 +30,11 @@ func (value systemSubjects) invoke(ctx context.Context, operation string, reques
 	err := value.client.doJSON(ctx, http.MethodPost, "/identity/system/subjects/"+operation, value.client.serviceAccessToken, request, &output)
 	return output, err
 }
-func (value systemSubjects) PreviewSubject(ctx context.Context, workspaceID, subjectID string) (json.RawMessage, error) {
-	return value.invoke(ctx, "preview", identity.SubjectErasureRequest{WorkspaceID: workspaceID, SubjectID: subjectID})
+func (value systemSubjects) PreviewSubject(ctx context.Context, tenantID, subjectID string) (json.RawMessage, error) {
+	return value.invoke(ctx, "preview", identity.SubjectErasureRequest{TenantID: tenantID, SubjectID: subjectID})
 }
-func (value systemSubjects) ExportSubject(ctx context.Context, workspaceID, subjectID string) (json.RawMessage, error) {
-	return value.invoke(ctx, "export", identity.SubjectErasureRequest{WorkspaceID: workspaceID, SubjectID: subjectID})
+func (value systemSubjects) ExportSubject(ctx context.Context, tenantID, subjectID string) (json.RawMessage, error) {
+	return value.invoke(ctx, "export", identity.SubjectErasureRequest{TenantID: tenantID, SubjectID: subjectID})
 }
 func (value systemSubjects) EraseSubjectForRequest(ctx context.Context, request identity.SubjectErasureRequest) (json.RawMessage, error) {
 	return value.invoke(ctx, "erase", request)

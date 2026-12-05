@@ -3,7 +3,7 @@ package authentication
 import "context"
 
 // TOTPManager is an optional self-service extension of CredentialManager.
-// Identity derives the subject and Workspace from the validated access token.
+// Identity derives the subject and Tenant from the validated access token.
 type TOTPManager interface {
 	ManageTOTP(context.Context, TOTPRequest) (TOTPResult, error)
 }

@@ -73,7 +73,7 @@ func (cache unavailableCache) Set(context.Context, identityprincipal.CacheKey, i
 func (cache unavailableCache) Delete(context.Context, identityprincipal.CacheKey) error {
 	return cache.err
 }
-func (cache unavailableCache) Invalidate(context.Context, identity.SubjectID, identity.WorkspaceID) error {
+func (cache unavailableCache) Invalidate(context.Context, identity.SubjectID, identity.TenantID) error {
 	return cache.err
 }
 

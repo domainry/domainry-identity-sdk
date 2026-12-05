@@ -50,22 +50,22 @@ import (
 
 var (
 	_ identity.ExternalDatabaseFactory
- _ identity.ExternalWorkspaceHost
+ _ identity.ExternalTenantHost
  _ identity.PrincipalAuthenticationBinding
  _ identity.RequestCredentialBinding
  _ organizationunit.Binding
 	_ identity.Factory
 	_ identity.ProjectRoleCatalogPublisher
-	_ identity.EmbeddedWorkspaceProvisioner
+	_ identity.EmbeddedTenantProvisioner
 	_ identity.BootstrapBinding
-	_ identity.WorkspaceIdentityBootstrap
-	_ identity.EmbeddedWorkspaceAcceptanceFixtureProvisioner
+	_ identity.TenantIdentityBootstrap
+	_ identity.EmbeddedTenantAcceptanceFixtureProvisioner
 	_ authentication.Authentication
 	_ authorization.Authorization
 	_ identitymodel.Projection
 		_ httpapi.Adapter
 	_ = application.Bind
-	_ = identity.WorkspaceBootstrapProjectRoleCatalogSHA256
+	_ = identity.TenantBootstrapProjectRoleCatalogSHA256
 	_ = evaluator.Evaluate
 	_ = principal.NewAuthenticator
 	_ = principal.NewResolver

@@ -33,11 +33,11 @@ func (value *applicationServiceVerificationBinding) BindSubjectLifecyclePersiste
 
 type systemSubjects struct{ binding *binding }
 
-func (value systemSubjects) delegate(ctx context.Context, workspaceID string) (identity.SystemSubjects, error) {
-	if !identity.WorkspaceID(workspaceID).Valid() {
-		return nil, scopeError(identity.ErrorClassBadRequest, "identity.workspace_id_invalid")
+func (value systemSubjects) delegate(ctx context.Context, tenantID string) (identity.SystemSubjects, error) {
+	if !identity.TenantID(tenantID).Valid() {
+		return nil, scopeError(identity.ErrorClassBadRequest, "identity.tenant_id_invalid")
 	}
-	if _, err := value.binding.workspace(ctx, identity.WorkspaceID(workspaceID)); err != nil {
+	if _, err := value.binding.tenant(ctx, identity.TenantID(tenantID)); err != nil {
 		return nil, err
 	}
 	capability, ok := value.binding.delegate.(identity.SystemSubjectBinding)
@@ -46,26 +46,26 @@ func (value systemSubjects) delegate(ctx context.Context, workspaceID string) (i
 	}
 	return capability.SystemSubjects(), nil
 }
-func (value systemSubjects) PreviewSubject(ctx context.Context, workspaceID, subjectID string) (json.RawMessage, error) {
-	delegate, err := value.delegate(ctx, workspaceID)
+func (value systemSubjects) PreviewSubject(ctx context.Context, tenantID, subjectID string) (json.RawMessage, error) {
+	delegate, err := value.delegate(ctx, tenantID)
 	if err != nil {
 		return nil, err
 	}
-	return delegate.PreviewSubject(requestcontext.WithWorkspaceID(ctx, workspaceID), workspaceID, subjectID)
+	return delegate.PreviewSubject(requestcontext.WithTenantID(ctx, tenantID), tenantID, subjectID)
 }
-func (value systemSubjects) ExportSubject(ctx context.Context, workspaceID, subjectID string) (json.RawMessage, error) {
-	delegate, err := value.delegate(ctx, workspaceID)
+func (value systemSubjects) ExportSubject(ctx context.Context, tenantID, subjectID string) (json.RawMessage, error) {
+	delegate, err := value.delegate(ctx, tenantID)
 	if err != nil {
 		return nil, err
 	}
-	return delegate.ExportSubject(requestcontext.WithWorkspaceID(ctx, workspaceID), workspaceID, subjectID)
+	return delegate.ExportSubject(requestcontext.WithTenantID(ctx, tenantID), tenantID, subjectID)
 }
 func (value systemSubjects) EraseSubjectForRequest(ctx context.Context, request identity.SubjectErasureRequest) (json.RawMessage, error) {
-	delegate, err := value.delegate(ctx, request.WorkspaceID)
+	delegate, err := value.delegate(ctx, request.TenantID)
 	if err != nil {
 		return nil, err
 	}
-	return delegate.EraseSubjectForRequest(requestcontext.WithWorkspaceID(ctx, request.WorkspaceID), request)
+	return delegate.EraseSubjectForRequest(requestcontext.WithTenantID(ctx, request.TenantID), request)
 }
 
 var _ identity.SubjectLifecyclePersistenceBinding = (*binding)(nil)

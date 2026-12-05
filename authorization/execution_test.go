@@ -9,7 +9,7 @@ func TestDeriveExecutionAccessAddsOnlyDeclaredExecutionCapability(t *testing.T) 
 	now := time.Date(2026, 8, 27, 1, 2, 3, 0, time.UTC)
 	bundle := AccessBundle{
 		ContractVersion: CurrentPolicyBundleVersion, AuthorizationRevision: "auth-1", ExpiresAt: now.Add(time.Hour),
-		Subject:       Subject{WorkspaceID: "workspace", SubjectID: "user"},
+		Subject:       Subject{TenantID: "tenant", SubjectID: "user"},
 		DataPolicies:  []DataPolicy{{Key: "owned", Resource: "customer", Action: "update", Effect: EffectAllow, Predicate: Predicate{Fact: "owner_id", Operator: OperatorEqual, Value: "$subject.id"}}},
 		FieldPolicies: []FieldPolicy{{Resource: "customer", Field: "name", Read: true}},
 	}
@@ -32,7 +32,7 @@ func TestDeriveExecutionAccessCannotOverrideFunctionDeny(t *testing.T) {
 	now := time.Date(2026, 8, 27, 1, 2, 3, 0, time.UTC)
 	bundle := AccessBundle{
 		ContractVersion: CurrentPolicyBundleVersion, AuthorizationRevision: "auth-1", ExpiresAt: now.Add(time.Hour),
-		Subject:        Subject{WorkspaceID: "workspace", SubjectID: "user"},
+		Subject:        Subject{TenantID: "tenant", SubjectID: "user"},
 		FunctionGrants: []FunctionGrant{{Resource: "customer", Action: "update", Effect: EffectDeny}},
 	}
 	if _, err := DeriveExecutionAccess(bundle, ExecutionGrant{Resource: "customer", Action: "update"}, now); err == nil {
@@ -44,7 +44,7 @@ func TestDeriveExecutionAccessProjectsOnlyExactSourceScope(t *testing.T) {
 	now := time.Date(2026, 8, 27, 1, 2, 3, 0, time.UTC)
 	bundle := AccessBundle{
 		ContractVersion: CurrentPolicyBundleVersion, AuthorizationRevision: "auth-1", ExpiresAt: now.Add(time.Hour),
-		Subject: Subject{WorkspaceID: "workspace", SubjectID: "user"},
+		Subject: Subject{TenantID: "tenant", SubjectID: "user"},
 		FunctionGrants: []FunctionGrant{
 			{Resource: "customer", Action: "activate", Effect: EffectAllow},
 			{Resource: "customer", Action: "update", Effect: EffectAllow},
@@ -70,7 +70,7 @@ func TestDeriveExecutionAccessProjectsOnlyExactSourceScope(t *testing.T) {
 
 func TestDeriveExecutionAccessRejectsIncompleteOrUngrantedSource(t *testing.T) {
 	now := time.Date(2026, 8, 27, 1, 2, 3, 0, time.UTC)
-	bundle := AccessBundle{ContractVersion: CurrentPolicyBundleVersion, AuthorizationRevision: "auth-1", ExpiresAt: now.Add(time.Hour), Subject: Subject{WorkspaceID: "workspace", SubjectID: "user"}}
+	bundle := AccessBundle{ContractVersion: CurrentPolicyBundleVersion, AuthorizationRevision: "auth-1", ExpiresAt: now.Add(time.Hour), Subject: Subject{TenantID: "tenant", SubjectID: "user"}}
 	if _, err := DeriveExecutionAccess(bundle, ExecutionGrant{Resource: "customer", Action: "update", SourceResource: "customer"}, now); err == nil {
 		t.Fatal("incomplete execution source accepted")
 	}

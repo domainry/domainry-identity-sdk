@@ -4,21 +4,21 @@ import "context"
 
 const (
 	InstallationAdministratorBootstrapContractVersionV1      = "domainry-installation-administrator-bootstrap-v1"
-	InstallationAdministratorBootstrapContractCanonicalV1    = "domainry-installation-administrator-bootstrap-v1|request:invocation_id,workspace_id,login_id,name|authority:embedded_host_explicit_config|role:tenant_admin|scope:initial_workspace_company|cardinality:first_only|transaction:host_owned|audit:assignment_and_delivery|result:receipt_only|completion:committed,rolled_back|credential:post_commit_one_time_nonpersistent|delivery:acknowledged"
-	InstallationAdministratorBootstrapContractHashV1         = "30fbfdd92ae68dd93f90f5028d42a3ab8b58bb0363c2740124e4f950c73968b7"
+	InstallationAdministratorBootstrapContractCanonicalV1    = "domainry-installation-administrator-bootstrap-v1|request:invocation_id,tenant_id,login_id,name|authority:embedded_host_explicit_config|role:tenant_admin|scope:initial_tenant_company|cardinality:first_only|transaction:host_owned|audit:assignment_and_delivery|result:receipt_only|completion:committed,rolled_back|credential:post_commit_one_time_nonpersistent|delivery:acknowledged"
+	InstallationAdministratorBootstrapContractHashV1         = "767cae2f586a217108716b0ceb14a346a3a3ff1f175409ee73df0e0159e6bcba"
 	CurrentInstallationAdministratorBootstrapContractVersion = InstallationAdministratorBootstrapContractVersionV1
 	CurrentInstallationAdministratorBootstrapContractHash    = InstallationAdministratorBootstrapContractHashV1
 	InstallationAdministratorRoleKey                         = "tenant_admin"
 )
 
 // InstallationAdministratorBootstrapRequest is accepted only by the embedded
-// module. The host derives WorkspaceID from Runtime's installation authority;
+// module. The host derives TenantID from Runtime's installation authority;
 // no browser, Handler, or serialized request can select it or the fixed role.
 type InstallationAdministratorBootstrapRequest struct {
 	ContractVersion string `json:"-"`
 	ContractHash    string `json:"-"`
 	InvocationID    string `json:"-"`
-	WorkspaceID     string `json:"-"`
+	TenantID        string `json:"-"`
 	LoginID         string `json:"-"`
 	Name            string `json:"-"`
 }
@@ -28,7 +28,7 @@ type InstallationAdministratorBootstrapReceipt struct {
 	ContractHash        string `json:"-"`
 	ReceiptID           string `json:"-"`
 	InvocationID        string `json:"-"`
-	WorkspaceID         string `json:"-"`
+	TenantID            string `json:"-"`
 	UserID              string `json:"-"`
 	LoginID             string `json:"-"`
 	RoleKey             string `json:"-"`
@@ -38,14 +38,14 @@ type InstallationAdministratorBootstrapReceipt struct {
 }
 
 type InstallationAdministratorBootstrapCompletion struct {
-	WorkspaceID string                                       `json:"-"`
-	ReceiptID   string                                       `json:"-"`
-	Outcome     WorkspaceIdentityBootstrapTransactionOutcome `json:"-"`
+	TenantID  string                                    `json:"-"`
+	ReceiptID string                                    `json:"-"`
+	Outcome   TenantIdentityBootstrapTransactionOutcome `json:"-"`
 }
 
 type InstallationAdministratorCredentialClaim struct {
-	WorkspaceID string `json:"-"`
-	ReceiptID   string `json:"-"`
+	TenantID  string `json:"-"`
+	ReceiptID string `json:"-"`
 }
 
 type InstallationAdministratorOneTimeCredential struct {
@@ -55,8 +55,8 @@ type InstallationAdministratorOneTimeCredential struct {
 }
 
 type InstallationAdministratorCredentialDeliveryAcknowledgment struct {
-	WorkspaceID string `json:"-"`
-	ReceiptID   string `json:"-"`
+	TenantID  string `json:"-"`
+	ReceiptID string `json:"-"`
 }
 
 // InstallationAdministratorBootstrapV1 is a startup-only, fixed-purpose

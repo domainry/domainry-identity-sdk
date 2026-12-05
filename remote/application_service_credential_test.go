@@ -14,7 +14,7 @@ func TestApplicationServiceCredentialProtectsRegistrationAndProjectionRequests(t
 		if got := r.Header.Get("Authorization"); got != "Bearer application-service-secret" {
 			t.Fatalf("%s authorization=%q", r.URL.Path, got)
 		}
-		if r.Header.Get("X-Domainry-Workspace-ID") != "workspace-a" || r.Header.Get("X-Domainry-Application-Key") != "runtime-app" {
+		if r.Header.Get("X-Domainry-Tenant-ID") != "tenant-a" || r.Header.Get("X-Domainry-Application-Key") != "runtime-app" {
 			t.Fatalf("%s application headers are incomplete", r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -24,10 +24,10 @@ func TestApplicationServiceCredentialProtectsRegistrationAndProjectionRequests(t
 			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 				t.Fatal(err)
 			}
-			if request.Application.WorkspaceID != "workspace-a" || request.Application.ApplicationKey != "runtime-app" {
+			if request.Application.TenantID != "tenant-a" || request.Application.ApplicationKey != "runtime-app" {
 				t.Fatalf("application registration=%+v", request)
 			}
-			_, _ = w.Write([]byte(`{"application":{"workspace_id":"workspace-a","application_key":"runtime-app"},"status":"active"}`))
+			_, _ = w.Write([]byte(`{"application":{"tenant_id":"tenant-a","application_key":"runtime-app"},"status":"active"}`))
 		case "/identity/users/query":
 			var request identity.ProjectionQuery
 			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -49,13 +49,13 @@ func TestApplicationServiceCredentialProtectsRegistrationAndProjectionRequests(t
 	}))
 	t.Cleanup(server.Close)
 	client, err := newClient(Config{
-		Endpoint: server.URL, WorkspaceID: "workspace-a", Audience: "runtime-app",
+		Endpoint: server.URL, TenantID: "tenant-a", Audience: "runtime-app",
 		ServiceAccessToken: "application-service-secret", HTTPClient: server.Client(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (applicationRegistry{client: client}).Register(t.Context(), identity.ApplicationRegistration{Application: identity.ApplicationRef{WorkspaceID: "workspace-a", ApplicationKey: "runtime-app"}}); err != nil {
+	if _, err := (applicationRegistry{client: client}).Register(t.Context(), identity.ApplicationRegistration{Application: identity.ApplicationRef{TenantID: "tenant-a", ApplicationKey: "runtime-app"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (projectionClient{client: client}).ListUsers(t.Context(), identity.ProjectionQuery{}); err != nil {

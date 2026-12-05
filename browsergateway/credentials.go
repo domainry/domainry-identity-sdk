@@ -27,11 +27,11 @@ func (gateway *Gateway) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	if !gateway.decodeJSON(w, r, &request) {
 		return
 	}
-	workspaceID, ok := gateway.workspaceID(w, r, request.WorkspaceID)
+	tenantID, ok := gateway.tenantID(w, r, request.TenantID)
 	if !ok {
 		return
 	}
-	request.WorkspaceID = workspaceID
+	request.TenantID = tenantID
 	request.AccessToken = bearerToken(r.Header.Get("Authorization"))
 	request.IdempotencyKey = strings.TrimSpace(r.Header.Get("Idempotency-Key"))
 	if err := gateway.binding.Credentials().ResetPassword(r.Context(), request); err != nil {
@@ -46,11 +46,11 @@ func (gateway *Gateway) RevokeSessions(w http.ResponseWriter, r *http.Request) {
 	if !gateway.decodeJSON(w, r, &request) {
 		return
 	}
-	workspaceID, ok := gateway.workspaceID(w, r, request.WorkspaceID)
+	tenantID, ok := gateway.tenantID(w, r, request.TenantID)
 	if !ok {
 		return
 	}
-	request.WorkspaceID = workspaceID
+	request.TenantID = tenantID
 	request.AccessToken = bearerToken(r.Header.Get("Authorization"))
 	request.IdempotencyKey = strings.TrimSpace(r.Header.Get("Idempotency-Key"))
 	if err := gateway.binding.Credentials().RevokeSessions(r.Context(), request); err != nil {

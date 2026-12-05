@@ -10,16 +10,16 @@ import (
 )
 
 // Browser response types omit refresh credentials; both browser and service
-// authentication contracts use Workspace as their sole isolation boundary.
+// authentication contracts use Tenant as their sole isolation boundary.
 type browserAuthenticationOutcome struct {
-	Status      identity.AuthenticationStatus `json:"status"`
-	WorkspaceID identity.WorkspaceID          `json:"workspace_id,omitempty"`
-	Challenge   *identity.ProviderChallenge   `json:"challenge,omitempty"`
+	Status    identity.AuthenticationStatus `json:"status"`
+	TenantID  identity.TenantID             `json:"tenant_id,omitempty"`
+	Challenge *identity.ProviderChallenge   `json:"challenge,omitempty"`
 }
 
 type browserSession struct {
 	SessionID             identity.SessionID `json:"session_id,omitempty"`
-	WorkspaceID           string             `json:"workspace_id"`
+	TenantID              string             `json:"tenant_id"`
 	AccessToken           string             `json:"access_token"`
 	TokenType             string             `json:"token_type"`
 	ExpiresAt             string             `json:"expires_at"`
@@ -35,7 +35,7 @@ type browserSession struct {
 
 type browserSessionView struct {
 	SessionID             identity.SessionID             `json:"session_id,omitempty"`
-	WorkspaceID           identity.WorkspaceID           `json:"workspace_id"`
+	TenantID              identity.TenantID              `json:"tenant_id"`
 	SubjectID             identity.SubjectID             `json:"subject_id"`
 	AuthorizationRevision identity.AuthorizationRevision `json:"authorization_revision,omitempty"`
 	User                  identity.User                  `json:"user"`
@@ -48,7 +48,7 @@ type browserSessionView struct {
 func newBrowserSession(session identity.AuthSession) browserSession {
 	return browserSession{
 		SessionID:             session.SessionID,
-		WorkspaceID:           session.WorkspaceID,
+		TenantID:              session.TenantID,
 		AccessToken:           session.AccessToken,
 		TokenType:             session.TokenType,
 		ExpiresAt:             session.ExpiresAt,
@@ -66,7 +66,7 @@ func newBrowserSession(session identity.AuthSession) browserSession {
 func newBrowserSessionView(session identity.SessionView) browserSessionView {
 	return browserSessionView{
 		SessionID:             session.SessionID,
-		WorkspaceID:           session.WorkspaceID,
+		TenantID:              session.TenantID,
 		SubjectID:             session.SubjectID,
 		AuthorizationRevision: session.AuthorizationRevision,
 		User:                  session.User,

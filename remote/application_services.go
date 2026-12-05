@@ -32,7 +32,7 @@ func (adapter applicationServices) Verify(ctx context.Context, request identity.
 	}
 	var principal identity.ApplicationServicePrincipal
 	headers := http.Header{}
-	headers.Set("X-Domainry-Workspace-ID", adapter.client.workspaceID)
+	headers.Set("X-Domainry-Tenant-ID", adapter.client.tenantID)
 	credential := adapter.client.applicationServiceVerifierAccessToken
 	if credential == "" {
 		credential = adapter.client.serviceAccessToken

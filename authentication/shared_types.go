@@ -2,7 +2,7 @@ package authentication
 
 import identity "github.com/domainry/domainry-identity-sdk/identity"
 
-type WorkspaceID = identity.WorkspaceID
+type TenantID = identity.TenantID
 type SubjectID = identity.SubjectID
 type SessionID = identity.SessionID
 type ApplicationKey = identity.ApplicationKey

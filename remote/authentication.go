@@ -13,12 +13,12 @@ import (
 type authentication struct{ client *client }
 
 func (adapter authentication) Providers(ctx context.Context, query identity.ProviderQuery) ([]identity.Provider, error) {
-	if err := adapter.requireWorkspace(query.WorkspaceID); err != nil {
+	if err := adapter.requireTenant(query.TenantID); err != nil {
 		return nil, err
 	}
 	var providers []identity.Provider
 	endpoint, credential := "/auth/providers", ""
-	if adapter.client.workspaceID == "" {
+	if adapter.client.tenantID == "" {
 		endpoint, credential = "/identity/browser/providers", adapter.client.serviceAccessToken
 	}
 	if err := adapter.client.doJSON(ctx, http.MethodGet, endpoint, credential, nil, &providers); err != nil {
@@ -33,10 +33,10 @@ func (adapter authentication) LoginWithPassword(ctx context.Context, request ide
 }
 
 func (adapter authentication) LoginWithPasswordOutcome(ctx context.Context, request identity.PasswordLoginRequest) (identity.AuthenticationOutcome, error) {
-	if err := adapter.requireWorkspace(request.WorkspaceID); err != nil {
+	if err := adapter.requireTenant(request.TenantID); err != nil {
 		return identity.AuthenticationOutcome{}, err
 	}
-	request.WorkspaceID = identity.WorkspaceID(adapter.client.resolveWorkspace(string(request.WorkspaceID)))
+	request.TenantID = identity.TenantID(adapter.client.resolveTenant(string(request.TenantID)))
 	applicationKey, err := adapter.client.resolveApplication(string(request.ApplicationKey))
 	if err != nil {
 		return identity.AuthenticationOutcome{}, err
@@ -47,7 +47,7 @@ func (adapter authentication) LoginWithPasswordOutcome(ctx context.Context, requ
 	}
 	var raw json.RawMessage
 	endpoint, credential := "/auth/login", ""
-	if adapter.client.workspaceID == "" {
+	if adapter.client.tenantID == "" {
 		endpoint, credential = "/identity/browser/login", adapter.client.serviceAccessToken
 	}
 	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, request, &raw); err != nil {
@@ -57,11 +57,11 @@ func (adapter authentication) LoginWithPasswordOutcome(ctx context.Context, requ
 }
 
 func (adapter authentication) BeginFederatedLogin(ctx context.Context, request identity.BeginFederatedLoginRequest) (identity.ProviderChallenge, error) {
-	if err := adapter.requireWorkspace(request.WorkspaceID); err != nil {
+	if err := adapter.requireTenant(request.TenantID); err != nil {
 		return identity.ProviderChallenge{}, err
 	}
 	request.Provider = strings.TrimSpace(request.Provider)
-	request.WorkspaceID = identity.WorkspaceID(adapter.client.resolveWorkspace(string(request.WorkspaceID)))
+	request.TenantID = identity.TenantID(adapter.client.resolveTenant(string(request.TenantID)))
 	applicationKey, err := adapter.client.resolveApplication(string(request.ApplicationKey))
 	if err != nil {
 		return identity.ProviderChallenge{}, err
@@ -93,10 +93,10 @@ func (adapter authentication) CompleteFederatedLogin(ctx context.Context, reques
 }
 
 func (adapter authentication) ExchangeAuthorizationCode(ctx context.Context, request identity.ExchangeAuthorizationCodeRequest) (identity.AuthSession, error) {
-	if err := adapter.requireWorkspace(request.WorkspaceID); err != nil {
+	if err := adapter.requireTenant(request.TenantID); err != nil {
 		return identity.AuthSession{}, err
 	}
-	request.WorkspaceID = identity.WorkspaceID(adapter.client.resolveWorkspace(string(request.WorkspaceID)))
+	request.TenantID = identity.TenantID(adapter.client.resolveTenant(string(request.TenantID)))
 	applicationKey, err := adapter.client.resolveApplication(string(request.ApplicationKey))
 	if err != nil {
 		return identity.AuthSession{}, err
@@ -113,11 +113,11 @@ func (adapter authentication) VerifyOTP(ctx context.Context, request identity.Ve
 }
 
 func (adapter authentication) VerifyOTPOutcome(ctx context.Context, request identity.VerifyOTPRequest) (identity.AuthenticationOutcome, error) {
-	if err := adapter.requireWorkspace(request.WorkspaceID); err != nil {
+	if err := adapter.requireTenant(request.TenantID); err != nil {
 		return identity.AuthenticationOutcome{}, err
 	}
 	request.Provider, request.State, request.Code = strings.TrimSpace(request.Provider), strings.TrimSpace(request.State), strings.TrimSpace(request.Code)
-	request.WorkspaceID = identity.WorkspaceID(adapter.client.resolveWorkspace(string(request.WorkspaceID)))
+	request.TenantID = identity.TenantID(adapter.client.resolveTenant(string(request.TenantID)))
 	if request.Provider == "" || request.State == "" || request.Code == "" {
 		return identity.AuthenticationOutcome{}, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "auth.provider_verify_request_invalid"}
 	}
@@ -163,19 +163,19 @@ func authenticatedSession(outcome identity.AuthenticationOutcome, err error) (id
 }
 
 func (adapter authentication) RefreshSession(ctx context.Context, request identity.RefreshRequest) (identity.AuthSession, error) {
-	if err := adapter.requireWorkspace(request.WorkspaceID); err != nil {
+	if err := adapter.requireTenant(request.TenantID); err != nil {
 		return identity.AuthSession{}, err
 	}
-	request.WorkspaceID = identity.WorkspaceID(adapter.client.resolveWorkspace(string(request.WorkspaceID)))
+	request.TenantID = identity.TenantID(adapter.client.resolveTenant(string(request.TenantID)))
 	applicationKey, err := adapter.client.resolveApplication(string(request.ApplicationKey))
 	if err != nil {
 		return identity.AuthSession{}, err
 	}
 	request.ApplicationKey = identity.ApplicationKey(applicationKey)
-	payload := map[string]string{"workspace_id": string(request.WorkspaceID), "application_key": applicationKey, "refresh_token": strings.TrimSpace(request.RefreshToken)}
+	payload := map[string]string{"tenant_id": string(request.TenantID), "application_key": applicationKey, "refresh_token": strings.TrimSpace(request.RefreshToken)}
 	var session identity.AuthSession
 	endpoint, credential := "/auth/refresh", ""
-	if adapter.client.workspaceID == "" {
+	if adapter.client.tenantID == "" {
 		endpoint, credential = "/identity/browser/refresh", adapter.client.serviceAccessToken
 	}
 	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, payload, &session); err != nil {
@@ -185,19 +185,19 @@ func (adapter authentication) RefreshSession(ctx context.Context, request identi
 }
 
 func (adapter authentication) LogoutSession(ctx context.Context, request identity.LogoutRequest) error {
-	if err := adapter.requireWorkspace(request.WorkspaceID); err != nil {
+	if err := adapter.requireTenant(request.TenantID); err != nil {
 		return err
 	}
-	request.WorkspaceID = identity.WorkspaceID(adapter.client.resolveWorkspace(string(request.WorkspaceID)))
+	request.TenantID = identity.TenantID(adapter.client.resolveTenant(string(request.TenantID)))
 	applicationKey, err := adapter.client.resolveApplication(string(request.ApplicationKey))
 	if err != nil {
 		return err
 	}
 	endpoint, credential := "/auth/logout", ""
-	if adapter.client.workspaceID == "" {
+	if adapter.client.tenantID == "" {
 		endpoint, credential = "/identity/browser/logout", adapter.client.serviceAccessToken
 	}
-	return adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, map[string]string{"workspace_id": string(request.WorkspaceID), "application_key": applicationKey, "refresh_token": strings.TrimSpace(request.RefreshToken)}, nil)
+	return adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, map[string]string{"tenant_id": string(request.TenantID), "application_key": applicationKey, "refresh_token": strings.TrimSpace(request.RefreshToken)}, nil)
 }
 
 func (adapter authentication) CurrentSession(ctx context.Context, request identity.CurrentSessionRequest) (identity.SessionView, error) {
@@ -208,22 +208,22 @@ func (adapter authentication) CurrentSession(ctx context.Context, request identi
 	if err := adapter.client.doJSON(ctx, http.MethodGet, "/auth/session", request.AccessToken, nil, &session); err != nil {
 		return identity.SessionView{}, err
 	}
-	if !session.WorkspaceID.Valid() || !session.SubjectID.Valid() || !session.SessionID.Valid() || !session.AuthorizationRevision.Valid() || strings.TrimSpace(session.User.UserID) == "" {
+	if !session.TenantID.Valid() || !session.SubjectID.Valid() || !session.SessionID.Valid() || !session.AuthorizationRevision.Valid() || strings.TrimSpace(session.User.UserID) == "" {
 		return identity.SessionView{}, &identity.Error{Class: identity.ErrorClassUnavailable, Code: "identity.session_response_invalid"}
 	}
 	return session, nil
 }
 
-func (adapter authentication) requireWorkspace(workspaceID identity.WorkspaceID) error {
-	resolved := strings.TrimSpace(string(workspaceID))
+func (adapter authentication) requireTenant(tenantID identity.TenantID) error {
+	resolved := strings.TrimSpace(string(tenantID))
 	if resolved == "" {
-		resolved = adapter.client.resolveWorkspace("")
+		resolved = adapter.client.resolveTenant("")
 	}
-	if resolved == "" && adapter.client.workspaceID == "" {
+	if resolved == "" && adapter.client.tenantID == "" {
 		return nil
 	}
-	if resolved == "" || adapter.client.workspaceID != "" && resolved != adapter.client.workspaceID {
-		return &identity.Error{Class: identity.ErrorClassForbidden, Code: "auth.workspace_mismatch"}
+	if resolved == "" || adapter.client.tenantID != "" && resolved != adapter.client.tenantID {
+		return &identity.Error{Class: identity.ErrorClassForbidden, Code: "auth.tenant_mismatch"}
 	}
 	return nil
 }

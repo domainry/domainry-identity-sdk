@@ -15,8 +15,8 @@ func TestIdentityIntegrationPasswordSession(t *testing.T) {
 	baseURL := os.Getenv("IDENTITY_SDK_INTEGRATION_URL")
 	login := os.Getenv("IDENTITY_SDK_INTEGRATION_LOGIN")
 	password := os.Getenv("IDENTITY_SDK_INTEGRATION_PASSWORD")
-	workspaceID := os.Getenv("IDENTITY_SDK_INTEGRATION_WORKSPACE_ID")
-	if baseURL == "" || login == "" || password == "" || workspaceID == "" {
+	tenantID := os.Getenv("IDENTITY_SDK_INTEGRATION_TENANT_ID")
+	if baseURL == "" || login == "" || password == "" || tenantID == "" {
 		t.Skip("Identity SDK integration environment is not configured")
 	}
 	issuer := os.Getenv("IDENTITY_SDK_INTEGRATION_ISSUER")
@@ -27,12 +27,12 @@ func TestIdentityIntegrationPasswordSession(t *testing.T) {
 	if audience == "" {
 		audience = "domainry-runtime"
 	}
-	binding, err := NewFactory(Config{Endpoint: baseURL, WorkspaceID: workspaceID, Issuer: issuer, Audience: audience}).Open(t.Context(), identitysdk.ApplicationRef{})
+	binding, err := NewFactory(Config{Endpoint: baseURL, TenantID: tenantID, Issuer: issuer, Audience: audience}).Open(t.Context(), identitysdk.ApplicationRef{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = binding.Close(t.Context()) })
-	session, err := binding.Authentication().LoginWithPassword(t.Context(), identitysdk.PasswordLoginRequest{WorkspaceID: identitysdk.WorkspaceID(workspaceID), Login: login, Password: password})
+	session, err := binding.Authentication().LoginWithPassword(t.Context(), identitysdk.PasswordLoginRequest{TenantID: identitysdk.TenantID(tenantID), Login: login, Password: password})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,14 +47,14 @@ func TestIdentityIntegrationPasswordSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !principal.Known || principal.UserID == "" || principal.WorkspaceID != workspaceID {
-		t.Fatalf("principal identity mismatch: known=%v user=%q workspace=%q", principal.Known, principal.UserID, principal.WorkspaceID)
+	if !principal.Known || principal.UserID == "" || principal.TenantID != tenantID {
+		t.Fatalf("principal identity mismatch: known=%v user=%q tenant=%q", principal.Known, principal.UserID, principal.TenantID)
 	}
 	security, err := httpmiddleware.New(resolver)
 	if err != nil {
 		t.Fatal(err)
 	}
-	protected := security.Authenticate(security.RequirePermission("workspace.admin", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	protected := security.Authenticate(security.RequirePermission("tenant.admin", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		resolved, ok := identitysdk.PrincipalFromContext(r.Context())
 		if !ok || resolved.UserID != principal.UserID {
 			t.Fatalf("middleware principal mismatch: %#v ok=%v", resolved, ok)
@@ -68,7 +68,7 @@ func TestIdentityIntegrationPasswordSession(t *testing.T) {
 	if response.Code != http.StatusNoContent {
 		t.Fatalf("protected middleware status=%d body=%s", response.Code, response.Body.String())
 	}
-	if err := binding.Authentication().LogoutSession(t.Context(), identitysdk.LogoutRequest{WorkspaceID: identitysdk.WorkspaceID(workspaceID), RefreshToken: session.RefreshToken}); err != nil {
+	if err := binding.Authentication().LogoutSession(t.Context(), identitysdk.LogoutRequest{TenantID: identitysdk.TenantID(tenantID), RefreshToken: session.RefreshToken}); err != nil {
 		t.Fatal(err)
 	}
 }

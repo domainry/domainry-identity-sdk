@@ -14,7 +14,7 @@ type Factory struct{ config Config }
 func NewFactory(config Config) *Factory { return &Factory{config: config} }
 
 func (factory *Factory) GlobalApplicationBinding() bool {
-	return factory != nil && strings.TrimSpace(factory.config.WorkspaceID) == ""
+	return factory != nil && strings.TrimSpace(factory.config.TenantID) == ""
 }
 
 func (factory *Factory) OpenExternalWithDatabase(ctx context.Context, application identity.ApplicationRef, _ identity.DatabaseHandle) (identity.Binding, error) {
@@ -63,7 +63,7 @@ func (factory *Factory) Open(ctx context.Context, application identity.Applicati
 		AuthorizationVersion: identity.CurrentAuthorizationContractVersion, Mode: identity.DeploymentModeSaaS, Issuer: issuer, Audience: audience,
 		Capabilities: []string{"authentication", "challenge_authentication", "action_assurance", "token_verification", "authorization", "principal_resolution", "workflow_workload_identity", "identity_projection", "application_registration", "permission_reconciliation", "project_role_catalog", "credentials", "oidc", "saml"},
 	}}
-	if application.WorkspaceID == "" {
+	if application.TenantID == "" {
 		return identityapplication.BindGlobal(delegate, application.ApplicationKey)
 	}
 	return identityapplication.Bind(delegate, application)
@@ -71,22 +71,22 @@ func (factory *Factory) Open(ctx context.Context, application identity.Applicati
 
 func remoteApplication(config Config, application identity.ApplicationRef) (Config, identity.ApplicationRef, error) {
 	configured := identity.ApplicationRef{
-		WorkspaceID: identity.WorkspaceID(strings.TrimSpace(config.WorkspaceID)), ApplicationKey: identity.ApplicationKey(strings.TrimSpace(config.Audience)),
+		TenantID: identity.TenantID(strings.TrimSpace(config.TenantID)), ApplicationKey: identity.ApplicationKey(strings.TrimSpace(config.Audience)),
 	}
-	if strings.TrimSpace(string(application.WorkspaceID)) != "" || application.ApplicationKey.Valid() {
-		if strings.TrimSpace(string(application.WorkspaceID)) != "" && !application.WorkspaceID.Valid() || !application.ApplicationKey.Valid() {
+	if strings.TrimSpace(string(application.TenantID)) != "" || application.ApplicationKey.Valid() {
+		if strings.TrimSpace(string(application.TenantID)) != "" && !application.TenantID.Valid() || !application.ApplicationKey.Valid() {
 			return Config{}, identity.ApplicationRef{}, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "identity.application_scope_invalid"}
 		}
-		if configured.WorkspaceID != "" && configured.WorkspaceID != application.WorkspaceID || configured.ApplicationKey != "" && configured.ApplicationKey != application.ApplicationKey {
+		if configured.TenantID != "" && configured.TenantID != application.TenantID || configured.ApplicationKey != "" && configured.ApplicationKey != application.ApplicationKey {
 			return Config{}, identity.ApplicationRef{}, &identity.Error{Class: identity.ErrorClassForbidden, Code: "identity.application_scope_mismatch"}
 		}
 	} else {
 		application = configured
 	}
-	if strings.TrimSpace(string(application.WorkspaceID)) != "" && !application.WorkspaceID.Valid() || !application.ApplicationKey.Valid() {
+	if strings.TrimSpace(string(application.TenantID)) != "" && !application.TenantID.Valid() || !application.ApplicationKey.Valid() {
 		return Config{}, identity.ApplicationRef{}, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "identity.application_scope_invalid"}
 	}
-	config.WorkspaceID, config.Audience = string(application.WorkspaceID), string(application.ApplicationKey)
+	config.TenantID, config.Audience = string(application.TenantID), string(application.ApplicationKey)
 	return config, application, nil
 }
 

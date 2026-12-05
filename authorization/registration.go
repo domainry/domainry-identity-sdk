@@ -14,7 +14,7 @@ const (
 )
 
 type ApplicationRef struct {
-	WorkspaceID    WorkspaceID    `json:"workspace_id,omitempty"`
+	TenantID       TenantID       `json:"tenant_id,omitempty"`
 	ApplicationKey ApplicationKey `json:"application_key"`
 }
 
@@ -35,7 +35,7 @@ type ApplicationRegistry interface {
 }
 
 func (registration ApplicationRegistration) ValidateContract() error {
-	if !registration.Application.WorkspaceID.Valid() || !registration.Application.ApplicationKey.Valid() {
+	if !registration.Application.TenantID.Valid() || !registration.Application.ApplicationKey.Valid() {
 		return &Error{Class: ErrorClassBadRequest, Code: "identity.application_registration_invalid"}
 	}
 	for _, raw := range registration.RedirectURLs {

@@ -21,14 +21,14 @@ type CircuitBreakerPolicy struct {
 type Config struct {
 	Endpoint string
 
-	WorkspaceID        string
+	TenantID           string
 	Issuer             string
 	Audience           string
 	ServiceAccessToken string
 	// ApplicationServiceVerifierAccessToken authenticates this application
 	// when it verifies an incoming application-service token. Global SaaS
 	// applications can use their global service credential here without
-	// reusing the Workspace-scoped credential needed by other Identity APIs.
+	// reusing the Tenant-scoped credential needed by other Identity APIs.
 	ApplicationServiceVerifierAccessToken string
 	HTTPClient                            *http.Client
 	UserAgent                             string

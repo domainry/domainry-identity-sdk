@@ -52,15 +52,15 @@ type Factory interface {
 }
 
 // GlobalApplicationFactory marks a SaaS factory whose application is shared
-// across Workspaces. Runtime must not replace that global scope with its local
-// technical installation Workspace when opening the Binding.
+// across Tenants. Runtime must not replace that global scope with its local
+// technical installation Tenant when opening the Binding.
 type GlobalApplicationFactory interface {
 	Factory
 	GlobalApplicationBinding() bool
 }
 
 // GlobalApplicationBinding is a SaaS application Binding that is not pinned
-// to one Workspace. It publishes installation-global catalogs and resolves
+// to one Tenant. It publishes installation-global catalogs and resolves
 // tenant scope from authenticated requests.
 type GlobalApplicationBinding interface {
 	Binding
@@ -78,16 +78,16 @@ type PermissionUsageProviderBinder interface {
 // DatabaseHandle is a project-owned database pool borrowed by an in-process
 // Identity module. The provider retains lifecycle ownership; consumers must
 // never close DB.
-// WorkspaceResolver is injected only by an embedded host. It resolves a public
+// TenantResolver is injected only by an embedded host. It resolves a public
 // reference or physical ID against the host's active installation catalog.
 // Unknown, inactive, foreign, and empty references must fail closed.
 // It is never supplied by HTTP or project metadata.
-type WorkspaceResolver interface {
-	ResolveWorkspace(context.Context, WorkspaceID) (WorkspaceID, error)
+type TenantResolver interface {
+	ResolveTenant(context.Context, TenantID) (TenantID, error)
 }
 
 type DatabaseHandle struct {
-	WorkspaceResolver       WorkspaceResolver
+	TenantResolver          TenantResolver
 	Pool                    any
 	Driver                  string
 	Schema                  string
@@ -95,19 +95,19 @@ type DatabaseHandle struct {
 	BusinessProfileResolver BusinessProfileResolver
 	Migrations              EmbeddedMigrationRegistrar
 	ModuleMigrations        modulehost.MigrationRegistrar
-	// WorkspaceIdentityUsageAuthority is a trusted infrastructure-only
-	// installation authorization and active Workspace catalog provider. It is
+	// TenantIdentityUsageAuthority is a trusted infrastructure-only
+	// installation authorization and active Tenant catalog provider. It is
 	// never exposed through Binding or accepted from a handler request.
-	WorkspaceIdentityUsageAuthority modulehost.WorkspaceIdentityUsageInstallationAuthority
-	// WorkspaceIdentityUsageCursorKey is a host-owned stable 32-byte AES key.
+	TenantIdentityUsageAuthority modulehost.TenantIdentityUsageInstallationAuthority
+	// TenantIdentityUsageCursorKey is a host-owned stable 32-byte AES key.
 	// Identity uses it only for authenticated encryption of usage page cursors.
 	// The host must persist it across restarts; deliberate rotation invalidates
 	// outstanding cursors fail closed.
-	WorkspaceIdentityUsageCursorKey []byte
-	// ExternalWorkspaces exposes only Runtime-owned Workspace persistence to an
+	TenantIdentityUsageCursorKey []byte
+	// ExternalTenants exposes only Runtime-owned Tenant persistence to an
 	// external identity module. The module supplies the same database transaction
 	// used for its source-owned identity/ownership state.
-	ExternalWorkspaces ExternalWorkspaceHost
+	ExternalTenants ExternalTenantHost
 }
 
 // EmbeddedMigrationRegistrar lets an in-process Identity module execute its
@@ -152,27 +152,27 @@ type DatabaseFactory interface {
 }
 
 // BootstrapBinding is the deliberately narrow in-process contract available
-// before the first Workspace exists. It exposes the trusted bootstrap
+// before the first Tenant exists. It exposes the trusted bootstrap
 // capability and an explicit hook for the host-owned Operations kernel, not
-// the earlier role-selectable WorkspaceProvisioner.
+// the earlier role-selectable TenantProvisioner.
 type BootstrapBinding interface {
-	modulehost.WorkspaceIdentityBootstrap
+	modulehost.TenantIdentityBootstrap
 	BootstrapProjectRoleCatalogBinder
 	OperationsPersistenceBinding
 	Close(context.Context) error
 }
 
 // BootstrapProjectRoleCatalogBinder supplies the application-owned role
-// directory before the first workspace exists. Implementations must keep the
-// catalog in memory; workspace role rows are written only by the host-owned
+// directory before the first tenant exists. Implementations must keep the
+// catalog in memory; tenant role rows are written only by the host-owned
 // provisioning transaction.
 type BootstrapProjectRoleCatalogBinder interface {
 	BindBootstrapProjectRoleCatalog(context.Context, ProjectRoleCatalog) error
 }
 
 // BootstrapDatabaseFactory is implemented only by an embedded Identity
-// module. A host uses it to create the first Workspace in its project database,
-// then closes it and reopens the ordinary workspace-bound Binding.
+// module. A host uses it to create the first Tenant in its project database,
+// then closes it and reopens the ordinary tenant-bound Binding.
 type BootstrapDatabaseFactory interface {
 	OpenBootstrapWithDatabase(context.Context, ApplicationKey, DatabaseHandle) (BootstrapBinding, error)
 }
@@ -249,7 +249,7 @@ const (
 	ErrorClassInternal    = identitymodel.ErrorClassInternal
 )
 
-type WorkspaceID = identitymodel.WorkspaceID
+type TenantID = identitymodel.TenantID
 type SubjectID = identitymodel.SubjectID
 type SessionID = identitymodel.SessionID
 type ApplicationKey = identitymodel.ApplicationKey
@@ -283,37 +283,37 @@ type HandlerInitialCredential = identitymodel.HandlerInitialCredential
 type HandlerBoundIdentityRequest = identitymodel.HandlerBoundIdentityRequest
 type HandlerBoundIdentity = identitymodel.HandlerBoundIdentity
 type HandlerDelivery = identitymodel.HandlerDelivery
-type WorkspaceIdentityUsageRequest = identitymodel.WorkspaceIdentityUsageRequest
-type WorkspaceIdentityUsageResolveRequest = identitymodel.WorkspaceIdentityUsageResolveRequest
-type WorkspaceIdentityUsageAuthorizationRequest = identitymodel.WorkspaceIdentityUsageAuthorizationRequest
-type WorkspaceIdentityUsageAuthorization = identitymodel.WorkspaceIdentityUsageAuthorization
-type WorkspaceIdentityAccountCounts = identitymodel.WorkspaceIdentityAccountCounts
-type WorkspaceIdentityUsage = identitymodel.WorkspaceIdentityUsage
-type WorkspaceIdentityUsagePage = identitymodel.WorkspaceIdentityUsagePage
-type WorkspaceIdentityUsageAggregate = identitymodel.WorkspaceIdentityUsageAggregate
+type TenantIdentityUsageRequest = identitymodel.TenantIdentityUsageRequest
+type TenantIdentityUsageResolveRequest = identitymodel.TenantIdentityUsageResolveRequest
+type TenantIdentityUsageAuthorizationRequest = identitymodel.TenantIdentityUsageAuthorizationRequest
+type TenantIdentityUsageAuthorization = identitymodel.TenantIdentityUsageAuthorization
+type TenantIdentityAccountCounts = identitymodel.TenantIdentityAccountCounts
+type TenantIdentityUsage = identitymodel.TenantIdentityUsage
+type TenantIdentityUsagePage = identitymodel.TenantIdentityUsagePage
+type TenantIdentityUsageAggregate = identitymodel.TenantIdentityUsageAggregate
 
 const (
-	HandlerDeliveryContractVersionV2             = identitymodel.HandlerDeliveryContractVersionV2
-	CurrentHandlerDeliveryContractVersion        = identitymodel.CurrentHandlerDeliveryContractVersion
-	HandlerDeliveryCreatePermission              = identitymodel.HandlerDeliveryCreatePermission
-	HandlerDeliveryUpdatePermission              = identitymodel.HandlerDeliveryUpdatePermission
-	HandlerDeliveryDisablePermission             = identitymodel.HandlerDeliveryDisablePermission
-	HandlerDeliveryResolvePermission             = identitymodel.HandlerDeliveryResolvePermission
-	HandlerUserCreate                            = identitymodel.HandlerUserCreate
-	HandlerUserUpdate                            = identitymodel.HandlerUserUpdate
-	HandlerUserDisable                           = identitymodel.HandlerUserDisable
-	HandlerLoginNone                             = identitymodel.HandlerLoginNone
-	HandlerLoginPassword                         = identitymodel.HandlerLoginPassword
-	WorkspaceIdentityUsageContractVersionV1      = identitymodel.WorkspaceIdentityUsageContractVersionV1
-	WorkspaceIdentityUsageContractVersionV2      = identitymodel.WorkspaceIdentityUsageContractVersionV2
-	WorkspaceIdentityUsageContractVersionV3      = identitymodel.WorkspaceIdentityUsageContractVersionV3
-	CurrentWorkspaceIdentityUsageContractVersion = identitymodel.CurrentWorkspaceIdentityUsageContractVersion
-	WorkspaceIdentityUsageContractHashV2         = identitymodel.WorkspaceIdentityUsageContractHashV2
-	WorkspaceIdentityUsageContractHashV3         = identitymodel.WorkspaceIdentityUsageContractHashV3
-	CurrentWorkspaceIdentityUsageContractHash    = identitymodel.CurrentWorkspaceIdentityUsageContractHash
-	WorkspaceIdentityUsageAggregatePermission    = identitymodel.WorkspaceIdentityUsageAggregatePermission
-	WorkspaceIdentityUsageDefaultPageSize        = identitymodel.WorkspaceIdentityUsageDefaultPageSize
-	WorkspaceIdentityUsageMaxPageSize            = identitymodel.WorkspaceIdentityUsageMaxPageSize
+	HandlerDeliveryContractVersionV2          = identitymodel.HandlerDeliveryContractVersionV2
+	CurrentHandlerDeliveryContractVersion     = identitymodel.CurrentHandlerDeliveryContractVersion
+	HandlerDeliveryCreatePermission           = identitymodel.HandlerDeliveryCreatePermission
+	HandlerDeliveryUpdatePermission           = identitymodel.HandlerDeliveryUpdatePermission
+	HandlerDeliveryDisablePermission          = identitymodel.HandlerDeliveryDisablePermission
+	HandlerDeliveryResolvePermission          = identitymodel.HandlerDeliveryResolvePermission
+	HandlerUserCreate                         = identitymodel.HandlerUserCreate
+	HandlerUserUpdate                         = identitymodel.HandlerUserUpdate
+	HandlerUserDisable                        = identitymodel.HandlerUserDisable
+	HandlerLoginNone                          = identitymodel.HandlerLoginNone
+	HandlerLoginPassword                      = identitymodel.HandlerLoginPassword
+	TenantIdentityUsageContractVersionV1      = identitymodel.TenantIdentityUsageContractVersionV1
+	TenantIdentityUsageContractVersionV2      = identitymodel.TenantIdentityUsageContractVersionV2
+	TenantIdentityUsageContractVersionV3      = identitymodel.TenantIdentityUsageContractVersionV3
+	CurrentTenantIdentityUsageContractVersion = identitymodel.CurrentTenantIdentityUsageContractVersion
+	TenantIdentityUsageContractHashV2         = identitymodel.TenantIdentityUsageContractHashV2
+	TenantIdentityUsageContractHashV3         = identitymodel.TenantIdentityUsageContractHashV3
+	CurrentTenantIdentityUsageContractHash    = identitymodel.CurrentTenantIdentityUsageContractHash
+	TenantIdentityUsageAggregatePermission    = identitymodel.TenantIdentityUsageAggregatePermission
+	TenantIdentityUsageDefaultPageSize        = identitymodel.TenantIdentityUsageDefaultPageSize
+	TenantIdentityUsageMaxPageSize            = identitymodel.TenantIdentityUsageMaxPageSize
 )
 
 // HandlerDeliveryBinding is optional so protocol-v3 providers that predate
@@ -335,15 +335,15 @@ type EmbeddedHandlerDeliveryBinding interface {
 	HandlerDeliveryUnitOfWorkBinder() HandlerDeliveryUnitOfWorkBinder
 }
 
-// WorkspaceIdentityUsageUnitOfWorkBinder is the only public discovery surface
+// TenantIdentityUsageUnitOfWorkBinder is the only public discovery surface
 // for this embedded capability. The unbound aggregate is never exposed.
-type WorkspaceIdentityUsageUnitOfWorkBinder interface {
-	AuthorizeWorkspaceIdentityUsage(context.Context, WorkspaceIdentityUsageAuthorizationRequest) (WorkspaceIdentityUsageAuthorization, error)
-	BindWorkspaceIdentityUsageUnitOfWork(EmbeddedTransaction) (WorkspaceIdentityUsageAggregate, error)
+type TenantIdentityUsageUnitOfWorkBinder interface {
+	AuthorizeTenantIdentityUsage(context.Context, TenantIdentityUsageAuthorizationRequest) (TenantIdentityUsageAuthorization, error)
+	BindTenantIdentityUsageUnitOfWork(EmbeddedTransaction) (TenantIdentityUsageAggregate, error)
 }
 
-type EmbeddedWorkspaceIdentityUsageBinding interface {
-	WorkspaceIdentityUsageUnitOfWorkBinder() WorkspaceIdentityUsageUnitOfWorkBinder
+type EmbeddedTenantIdentityUsageBinding interface {
+	TenantIdentityUsageUnitOfWorkBinder() TenantIdentityUsageUnitOfWorkBinder
 }
 
 type AuthSession = authentication.AuthSession
@@ -491,10 +491,10 @@ type ProjectRoleCatalog = authorization.ProjectRoleCatalog
 type ProjectRoleCatalogReceipt = authorization.ProjectRoleCatalogReceipt
 type ProjectRoleCatalogPublisher = authorization.ProjectRoleCatalogPublisher
 
-// WorkspaceBootstrapProjectRoleCatalogSHA256 is the shared canonical digest
-// used by Runtime and Identity for the trusted Workspace bootstrap role policy.
-func WorkspaceBootstrapProjectRoleCatalogSHA256(catalog ProjectRoleCatalog) (string, error) {
-	return authorization.WorkspaceBootstrapProjectRoleCatalogSHA256(catalog)
+// TenantBootstrapProjectRoleCatalogSHA256 is the shared canonical digest
+// used by Runtime and Identity for the trusted Tenant bootstrap role policy.
+func TenantBootstrapProjectRoleCatalogSHA256(catalog ProjectRoleCatalog) (string, error) {
+	return authorization.TenantBootstrapProjectRoleCatalogSHA256(catalog)
 }
 
 func NormalizeProjectDataPolicy(policy ProjectDataPolicy) (ProjectDataPolicy, error) {
@@ -509,7 +509,7 @@ const (
 	ProjectDataPolicyIn  = authorization.ProjectDataPolicyIn
 
 	ProjectSubjectClaimID                    = authorization.ProjectSubjectClaimID
-	ProjectSubjectClaimWorkspaceID           = authorization.ProjectSubjectClaimWorkspaceID
+	ProjectSubjectClaimTenantID              = authorization.ProjectSubjectClaimTenantID
 	ProjectSubjectClaimOrgID                 = authorization.ProjectSubjectClaimOrgID
 	ProjectSubjectClaimOrgScopeIDs           = authorization.ProjectSubjectClaimOrgScopeIDs
 	ProjectSubjectClaimSupportOrgID          = authorization.ProjectSubjectClaimSupportOrgID
@@ -527,41 +527,41 @@ var DataScopeValues = authorization.DataScopeValues
 
 type EmbeddedTransaction = modulehost.Transaction
 type EmbeddedTransactionExecutor = modulehost.TransactionExecutor
-type WorkspaceProvisionFailureInjector = modulehost.WorkspaceProvisionFailureInjector
-type WorkspaceIdentityProvisionRequest = modulehost.WorkspaceIdentityProvisionRequest
-type WorkspaceAcceptanceOrganization = modulehost.WorkspaceAcceptanceOrganization
-type WorkspaceAcceptanceActor = modulehost.WorkspaceAcceptanceActor
-type WorkspaceIdentityProvisionResult = modulehost.WorkspaceIdentityProvisionResult
-type WorkspaceIdentityBootstrapRequest = modulehost.WorkspaceIdentityBootstrapRequest
-type WorkspaceIdentityBootstrapReceipt = modulehost.WorkspaceIdentityBootstrapReceipt
-type WorkspaceIdentityBootstrap = modulehost.WorkspaceIdentityBootstrap
-type WorkspaceIdentityBootstrapCredentialClaim = modulehost.WorkspaceIdentityBootstrapCredentialClaim
-type WorkspaceIdentityBootstrapOneTimeCredential = modulehost.WorkspaceIdentityBootstrapOneTimeCredential
-type WorkspaceIdentityBootstrapTransactionOutcome = modulehost.WorkspaceIdentityBootstrapTransactionOutcome
-type WorkspaceIdentityBootstrapCompletion = modulehost.WorkspaceIdentityBootstrapCompletion
+type TenantProvisionFailureInjector = modulehost.TenantProvisionFailureInjector
+type TenantIdentityProvisionRequest = modulehost.TenantIdentityProvisionRequest
+type TenantAcceptanceOrganization = modulehost.TenantAcceptanceOrganization
+type TenantAcceptanceActor = modulehost.TenantAcceptanceActor
+type TenantIdentityProvisionResult = modulehost.TenantIdentityProvisionResult
+type TenantIdentityBootstrapRequest = modulehost.TenantIdentityBootstrapRequest
+type TenantIdentityBootstrapReceipt = modulehost.TenantIdentityBootstrapReceipt
+type TenantIdentityBootstrap = modulehost.TenantIdentityBootstrap
+type TenantIdentityBootstrapCredentialClaim = modulehost.TenantIdentityBootstrapCredentialClaim
+type TenantIdentityBootstrapOneTimeCredential = modulehost.TenantIdentityBootstrapOneTimeCredential
+type TenantIdentityBootstrapTransactionOutcome = modulehost.TenantIdentityBootstrapTransactionOutcome
+type TenantIdentityBootstrapCompletion = modulehost.TenantIdentityBootstrapCompletion
 
 const (
-	WorkspaceProvisionFailureAfterIdentityUser      = modulehost.WorkspaceProvisionFailureAfterIdentityUser
-	WorkspaceProvisionFailureAfterIdentityRole      = modulehost.WorkspaceProvisionFailureAfterIdentityRole
-	WorkspaceProvisionFailureAfterIdentityMenu      = modulehost.WorkspaceProvisionFailureAfterIdentityMenu
-	WorkspaceProvisionFailureAfterRoleMenu          = modulehost.WorkspaceProvisionFailureAfterRoleMenu
-	WorkspaceProvisionFailureAfterRoleAssignment    = modulehost.WorkspaceProvisionFailureAfterRoleAssignment
-	WorkspaceProvisionFailureAfterCredential        = modulehost.WorkspaceProvisionFailureAfterCredential
-	WorkspaceProvisionFailureAfterCompany           = modulehost.WorkspaceProvisionFailureAfterCompany
-	WorkspaceProvisionFailureAfterBootstrapReceipt  = modulehost.WorkspaceProvisionFailureAfterBootstrapReceipt
-	WorkspaceIdentityBootstrapContractVersion       = modulehost.WorkspaceIdentityBootstrapContractVersion
-	WorkspaceIdentityBootstrapContractCanonical     = modulehost.WorkspaceIdentityBootstrapContractCanonical
-	WorkspaceIdentityBootstrapContractHash          = modulehost.WorkspaceIdentityBootstrapContractHash
-	WorkspaceIdentityBootstrapTransactionCommitted  = modulehost.WorkspaceIdentityBootstrapTransactionCommitted
-	WorkspaceIdentityBootstrapTransactionRolledBack = modulehost.WorkspaceIdentityBootstrapTransactionRolledBack
+	TenantProvisionFailureAfterIdentityUser      = modulehost.TenantProvisionFailureAfterIdentityUser
+	TenantProvisionFailureAfterIdentityRole      = modulehost.TenantProvisionFailureAfterIdentityRole
+	TenantProvisionFailureAfterIdentityMenu      = modulehost.TenantProvisionFailureAfterIdentityMenu
+	TenantProvisionFailureAfterRoleMenu          = modulehost.TenantProvisionFailureAfterRoleMenu
+	TenantProvisionFailureAfterRoleAssignment    = modulehost.TenantProvisionFailureAfterRoleAssignment
+	TenantProvisionFailureAfterCredential        = modulehost.TenantProvisionFailureAfterCredential
+	TenantProvisionFailureAfterCompany           = modulehost.TenantProvisionFailureAfterCompany
+	TenantProvisionFailureAfterBootstrapReceipt  = modulehost.TenantProvisionFailureAfterBootstrapReceipt
+	TenantIdentityBootstrapContractVersion       = modulehost.TenantIdentityBootstrapContractVersion
+	TenantIdentityBootstrapContractCanonical     = modulehost.TenantIdentityBootstrapContractCanonical
+	TenantIdentityBootstrapContractHash          = modulehost.TenantIdentityBootstrapContractHash
+	TenantIdentityBootstrapTransactionCommitted  = modulehost.TenantIdentityBootstrapTransactionCommitted
+	TenantIdentityBootstrapTransactionRolledBack = modulehost.TenantIdentityBootstrapTransactionRolledBack
 )
 
-type WorkspaceRoleReconcileRequest = modulehost.WorkspaceRoleReconcileRequest
-type WorkspaceRoleReconcileResult = modulehost.WorkspaceRoleReconcileResult
-type EmbeddedWorkspaceProvisioner = modulehost.WorkspaceProvisioner
-type WorkspaceAcceptanceFixtureRequest = modulehost.WorkspaceAcceptanceFixtureRequest
-type EmbeddedWorkspaceAcceptanceFixtureProvisioner = modulehost.WorkspaceAcceptanceFixtureProvisioner
-type EmbeddedWorkspaceAcceptanceFixtureProvisionerBinding = modulehost.WorkspaceAcceptanceFixtureProvisionerBinding
+type TenantRoleReconcileRequest = modulehost.TenantRoleReconcileRequest
+type TenantRoleReconcileResult = modulehost.TenantRoleReconcileResult
+type EmbeddedTenantProvisioner = modulehost.TenantProvisioner
+type TenantAcceptanceFixtureRequest = modulehost.TenantAcceptanceFixtureRequest
+type EmbeddedTenantAcceptanceFixtureProvisioner = modulehost.TenantAcceptanceFixtureProvisioner
+type EmbeddedTenantAcceptanceFixtureProvisionerBinding = modulehost.TenantAcceptanceFixtureProvisionerBinding
 type Principal = authorization.Principal
 type RequestIdentity = authorization.RequestIdentity
 type PrincipalAuthenticator = authorization.PrincipalAuthenticator
@@ -617,8 +617,8 @@ type PrincipalAuthenticationBinding interface {
 	PrincipalAuthenticator() PrincipalAuthenticator
 }
 
-type ExternalWorkspaceCreate = modulehost.ExternalWorkspaceCreate
-type ExternalWorkspaceHost = modulehost.ExternalWorkspaceHost
+type ExternalTenantCreate = modulehost.ExternalTenantCreate
+type ExternalTenantHost = modulehost.ExternalTenantHost
 type RequestCredentialBinding = authentication.RequestCredentialBinding
 
 // Trusted source-owned subject lifecycle contracts.

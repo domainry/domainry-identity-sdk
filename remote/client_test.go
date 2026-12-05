@@ -13,13 +13,13 @@ import (
 
 func TestRemoteFactoryConfigurationComesFromCompositionEnvironment(t *testing.T) {
 	t.Setenv("IDENTITY_ENDPOINT", " https://identity.example.test ")
-	t.Setenv("IDENTITY_WORKSPACE_ID", " workspace-a ")
+	t.Setenv("IDENTITY_TENANT_ID", " tenant-a ")
 	t.Setenv("IDENTITY_ISSUER", " https://issuer.example.test ")
 	t.Setenv("IDENTITY_AUDIENCE", " runtime-app ")
 	t.Setenv("IDENTITY_SERVICE_ACCESS_TOKEN", " service-token ")
 	t.Setenv("IDENTITY_USER_AGENT", " domainry-runtime/test ")
 	config := ConfigFromEnvironment()
-	if config.Endpoint != "https://identity.example.test" || config.WorkspaceID != "workspace-a" || config.Issuer != "https://issuer.example.test" ||
+	if config.Endpoint != "https://identity.example.test" || config.TenantID != "tenant-a" || config.Issuer != "https://issuer.example.test" ||
 		config.Audience != "runtime-app" || config.ServiceAccessToken != "service-token" || config.UserAgent != "domainry-runtime/test" {
 		t.Fatalf("environment configuration = %#v", config)
 	}
@@ -29,7 +29,7 @@ func newTestClient(t *testing.T, handler http.Handler) *client {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	client, err := newClient(Config{Endpoint: server.URL, WorkspaceID: "workspace-a", Audience: "runtime-app", HTTPClient: server.Client()})
+	client, err := newClient(Config{Endpoint: server.URL, TenantID: "tenant-a", Audience: "runtime-app", HTTPClient: server.Client()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,13 +40,13 @@ func TestAuthenticationAndOnlineAuthorization(t *testing.T) {
 	calls := []string{}
 	client := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, r.URL.Path)
-		if r.Header.Get("Authorization") != "Bearer access-token" || r.Header.Get("X-Workspace-ID") != "workspace-a" {
+		if r.Header.Get("Authorization") != "Bearer access-token" || r.Header.Get("X-Tenant-ID") != "tenant-a" {
 			t.Fatalf("headers = %#v", r.Header)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/auth/session":
-			_, _ = w.Write([]byte(`{"session_id":"session-1","workspace_id":"workspace-a","subject_id":"user-1","authorization_revision":"revision-1","user":{"user_id":"user-1","name":"Ada","status":"active"},"roles":[{"role_id":"role-1","key":"admin","label":"Admin"}],"default_role":"admin","permissions":["order.write","order.read"],"must_change_password":false}`))
+			_, _ = w.Write([]byte(`{"session_id":"session-1","tenant_id":"tenant-a","subject_id":"user-1","authorization_revision":"revision-1","user":{"user_id":"user-1","name":"Ada","status":"active"},"roles":[{"role_id":"role-1","key":"admin","label":"Admin"}],"default_role":"admin","permissions":["order.write","order.read"],"must_change_password":false}`))
 		case "/identity/reauthorize":
 			var request struct {
 				Access identity.AccessRequest `json:"access"`
@@ -66,12 +66,12 @@ func TestAuthenticationAndOnlineAuthorization(t *testing.T) {
 
 	authentication := authentication{client: client}
 	session, err := authentication.CurrentSession(t.Context(), identity.CurrentSessionRequest{AccessToken: "access-token"})
-	if err != nil || session.SubjectID != "user-1" || session.WorkspaceID != "workspace-a" || session.DefaultRole != "admin" {
+	if err != nil || session.SubjectID != "user-1" || session.TenantID != "tenant-a" || session.DefaultRole != "admin" {
 		t.Fatalf("session=%#v err=%v", session, err)
 	}
 	// Reauthorization authenticates the bearer token on the Identity server;
 	// the remote transport must not trust or require a caller-supplied user ID.
-	principal := identity.Principal{Known: true, WorkspaceID: "workspace-a"}
+	principal := identity.Principal{Known: true, TenantID: "tenant-a"}
 	decision, err := (authorization{client: client}).Reauthorize(t.Context(), identity.DecisionRequest{
 		Identity: identity.RequestIdentity{Principal: principal, AccessToken: "access-token"},
 		Access:   identity.AccessRequest{ObjectKey: " order ", Action: " read ", RecordID: " order-1 "},
@@ -95,12 +95,12 @@ func TestPasswordAndProviderFlows(t *testing.T) {
 		case "/auth/login":
 			var request identity.PasswordLoginRequest
 			_ = json.NewDecoder(r.Body).Decode(&request)
-			if request.WorkspaceID != "workspace-a" || request.ApplicationKey != "runtime-app" || request.Login != "admin@example.com" || request.Password != "password" {
+			if request.TenantID != "tenant-a" || request.ApplicationKey != "runtime-app" || request.Login != "admin@example.com" || request.Password != "password" {
 				t.Fatalf("login request = %#v", request)
 			}
-			_, _ = w.Write([]byte(`{"workspace_id":"workspace-a","access_token":"access-1","refresh_token":"refresh-1","token_type":"Bearer","user":{"user_id":"user-1"}}`))
+			_, _ = w.Write([]byte(`{"tenant_id":"tenant-a","access_token":"access-1","refresh_token":"refresh-1","token_type":"Bearer","user":{"user_id":"user-1"}}`))
 		case "/auth/refresh":
-			_, _ = w.Write([]byte(`{"workspace_id":"workspace-a","access_token":"access-2","refresh_token":"refresh-2","token_type":"Bearer","user":{"user_id":"user-1"}}`))
+			_, _ = w.Write([]byte(`{"tenant_id":"tenant-a","access_token":"access-2","refresh_token":"refresh-2","token_type":"Bearer","user":{"user_id":"user-1"}}`))
 		case "/auth/logout":
 			w.WriteHeader(http.StatusNoContent)
 		case "/auth/providers":
@@ -113,7 +113,7 @@ func TestPasswordAndProviderFlows(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"provider":"oidc","state":"state-1","nonce":"nonce-1","auth_url":"https://login.example/authorize","expires_at":"2026-01-01T00:00:00Z"}`))
 		case "/auth/providers/otp/verify":
-			_, _ = w.Write([]byte(`{"workspace_id":"workspace-a","access_token":"otp-access","refresh_token":"otp-refresh","token_type":"Bearer","user":{"user_id":"user-1"}}`))
+			_, _ = w.Write([]byte(`{"tenant_id":"tenant-a","access_token":"otp-access","refresh_token":"otp-refresh","token_type":"Bearer","user":{"user_id":"user-1"}}`))
 		case "/auth/providers/oidc/callback":
 			if err := r.ParseForm(); err != nil || r.Form.Get("state") != "state-1" || r.Form.Get("code") != "code-1" {
 				t.Fatalf("callback form=%v err=%v", r.Form, err)
@@ -125,26 +125,26 @@ func TestPasswordAndProviderFlows(t *testing.T) {
 	}))
 	authentication := authentication{client: client}
 
-	session, err := authentication.LoginWithPassword(t.Context(), identity.PasswordLoginRequest{Login: " admin@example.com ", Password: "password", WorkspaceID: "workspace-a"})
+	session, err := authentication.LoginWithPassword(t.Context(), identity.PasswordLoginRequest{Login: " admin@example.com ", Password: "password", TenantID: "tenant-a"})
 	if err != nil || session.AccessToken != "access-1" || session.RefreshToken != "refresh-1" {
 		t.Fatalf("login session=%#v err=%v", session, err)
 	}
-	refreshed, err := authentication.RefreshSession(t.Context(), identity.RefreshRequest{WorkspaceID: "workspace-a", RefreshToken: "refresh-1"})
+	refreshed, err := authentication.RefreshSession(t.Context(), identity.RefreshRequest{TenantID: "tenant-a", RefreshToken: "refresh-1"})
 	if err != nil || refreshed.AccessToken != "access-2" {
 		t.Fatalf("refresh session=%#v err=%v", refreshed, err)
 	}
-	if err := authentication.LogoutSession(t.Context(), identity.LogoutRequest{WorkspaceID: "workspace-a", RefreshToken: "refresh-2"}); err != nil {
+	if err := authentication.LogoutSession(t.Context(), identity.LogoutRequest{TenantID: "tenant-a", RefreshToken: "refresh-2"}); err != nil {
 		t.Fatal(err)
 	}
-	providers, err := authentication.Providers(t.Context(), identity.ProviderQuery{WorkspaceID: "workspace-a"})
+	providers, err := authentication.Providers(t.Context(), identity.ProviderQuery{TenantID: "tenant-a"})
 	if err != nil || len(providers) != 1 || providers[0].Key != "oidc" {
 		t.Fatalf("providers=%#v err=%v", providers, err)
 	}
-	challenge, err := authentication.BeginFederatedLogin(t.Context(), identity.BeginFederatedLoginRequest{WorkspaceID: "workspace-a", Provider: "oidc"})
+	challenge, err := authentication.BeginFederatedLogin(t.Context(), identity.BeginFederatedLoginRequest{TenantID: "tenant-a", Provider: "oidc"})
 	if err != nil || challenge.State != "state-1" || challenge.AuthURL == "" {
 		t.Fatalf("challenge=%#v err=%v", challenge, err)
 	}
-	otp, err := authentication.VerifyOTP(t.Context(), identity.VerifyOTPRequest{WorkspaceID: "workspace-a", Provider: "otp", State: "state", Code: "123456"})
+	otp, err := authentication.VerifyOTP(t.Context(), identity.VerifyOTPRequest{TenantID: "tenant-a", Provider: "otp", State: "state", Code: "123456"})
 	if err != nil || otp.AccessToken != "otp-access" {
 		t.Fatalf("otp=%#v err=%v", otp, err)
 	}
@@ -169,7 +169,7 @@ func TestCredentialMutationsPropagateIdempotencyKeys(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/auth/change-password" {
-			_, _ = w.Write([]byte(`{"workspace_id":"workspace-a","access_token":"rotated","refresh_token":"refresh","token_type":"Bearer","user":{"user_id":"user-1"}}`))
+			_, _ = w.Write([]byte(`{"tenant_id":"tenant-a","access_token":"rotated","refresh_token":"refresh","token_type":"Bearer","user":{"user_id":"user-1"}}`))
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -247,14 +247,14 @@ func TestDiscoveryRequiresCompatibleSaaSIssuerAndCapabilities(t *testing.T) {
 }
 
 func TestRemoteApplicationUsesExplicitScopeAndRejectsSplitConfiguration(t *testing.T) {
-	scope := identity.ApplicationRef{WorkspaceID: "workspace-a", ApplicationKey: "orders-runtime"}
+	scope := identity.ApplicationRef{TenantID: "tenant-a", ApplicationKey: "orders-runtime"}
 	resolved, application, err := remoteApplication(Config{}, scope)
-	if err != nil || resolved.WorkspaceID != "workspace-a" || resolved.Audience != "orders-runtime" || application.WorkspaceID != scope.WorkspaceID || application.ApplicationKey != scope.ApplicationKey {
+	if err != nil || resolved.TenantID != "tenant-a" || resolved.Audience != "orders-runtime" || application.TenantID != scope.TenantID || application.ApplicationKey != scope.ApplicationKey {
 		t.Fatalf("resolved=%+v application=%+v err=%v", resolved, application, err)
 	}
 	for name, config := range map[string]Config{
-		"workspace":   {WorkspaceID: "workspace-b", Audience: "orders-runtime"},
-		"application": {WorkspaceID: "workspace-a", Audience: "billing-runtime"},
+		"tenant":      {TenantID: "tenant-b", Audience: "orders-runtime"},
+		"application": {TenantID: "tenant-a", Audience: "billing-runtime"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, _, err := remoteApplication(config, scope); err == nil {

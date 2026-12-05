@@ -1,11 +1,11 @@
-# Workspace Identity bootstrap V5
+# Tenant Identity bootstrap V5
 
-Workspace bootstrap is a trusted in-process contract. Its only protocol is
-`domainry-workspace-identity-bootstrap-v5`, with SHA-256
+Tenant bootstrap is a trusted in-process contract. Its only protocol is
+`domainry-tenant-identity-bootstrap-v5`, with SHA-256
 `09d8c1814de8b9a8b0e19c65e3bba2aeb863d6bebf89b0e2f3e2c37ee22cb13c`.
 
-The host binds a `ProjectRoleCatalog` before the first Workspace transaction.
-`InitialWorkspaceAdministratorRoleKey` is mandatory. Identity provisions every
+The host binds a `ProjectRoleCatalog` before the first Tenant transaction.
+`InitialTenantAdministratorRoleKey` is mandatory. Identity provisions every
 role whose audience is `any`, `user`, or `business_profile` and whose assignment
 mode is `manual` or `request_only`.
 The initial administrator role is more restrictive: it must be explicitly
@@ -14,22 +14,22 @@ another binding.
 
 The SDK canonicalizes the complete selected authorization definitions and the
 explicit administrator key through
-`WorkspaceBootstrapProjectRoleCatalogSHA256`. The digest covers permissions,
+`TenantBootstrapProjectRoleCatalogSHA256`. The digest covers permissions,
 data scopes, policy JSON, schema hashes, guardrails, role relations, and the
 remaining role metadata. Semantic ordering and JSON formatting differences do
 not change the digest; authorization changes do.
 
-The public capability is `WorkspaceIdentityBootstrap`:
+The public capability is `TenantIdentityBootstrap`:
 
-- `BootstrapWorkspaceIdentity` joins the host-owned transaction and returns a
-  non-secret `WorkspaceIdentityBootstrapReceipt`.
-- `CompleteWorkspaceIdentityBootstrap` reports the host's commit or rollback.
-- `ClaimWorkspaceIdentityBootstrapCredential` releases the volatile initial
+- `BootstrapTenantIdentity` joins the host-owned transaction and returns a
+  non-secret `TenantIdentityBootstrapReceipt`.
+- `CompleteTenantIdentityBootstrap` reports the host's commit or rollback.
+- `ClaimTenantIdentityBootstrapCredential` releases the volatile initial
   credential once, only after Identity verifies the committed receipt through
   the ordinary database pool.
 
 Requests, completion signals, claims, and one-time credentials are excluded
 from JSON. The receipt includes `role_catalog_sha256` and
-`initial_workspace_administrator_role_key`, so replay binds to the same trusted
+`initial_tenant_administrator_role_key`, so replay binds to the same trusted
 role policy. Identity owns no transaction commit, rollback, migration ledger,
 or durable plaintext credential.

@@ -9,19 +9,19 @@ import (
 	"strings"
 )
 
-type workspaceBootstrapRoleCatalogCanonical struct {
-	Roles                                []ProjectRoleDefinition `json:"roles"`
-	InitialWorkspaceAdministratorRoleKey string                  `json:"initial_workspace_administrator_role_key"`
+type tenantBootstrapRoleCatalogCanonical struct {
+	Roles                             []ProjectRoleDefinition `json:"roles"`
+	InitialTenantAdministratorRoleKey string                  `json:"initial_tenant_administrator_role_key"`
 }
 
-// WorkspaceBootstrapProjectRoleCatalogSHA256 returns the canonical digest
-// bound into Workspace bootstrap receipts and request fingerprints. It
+// TenantBootstrapProjectRoleCatalogSHA256 returns the canonical digest
+// bound into Tenant bootstrap receipts and request fingerprints. It
 // covers every selected role's complete authorization definition and the
 // explicit initial-administrator role.
-func WorkspaceBootstrapProjectRoleCatalogSHA256(catalog ProjectRoleCatalog) (string, error) {
-	administratorRoleKey := strings.TrimSpace(catalog.InitialWorkspaceAdministratorRoleKey)
+func TenantBootstrapProjectRoleCatalogSHA256(catalog ProjectRoleCatalog) (string, error) {
+	administratorRoleKey := strings.TrimSpace(catalog.InitialTenantAdministratorRoleKey)
 	if administratorRoleKey == "" {
-		return "", fmt.Errorf("Workspace bootstrap initial administrator role is required")
+		return "", fmt.Errorf("Tenant bootstrap initial administrator role is required")
 	}
 	seen := make(map[string]bool, len(catalog.Roles))
 	selected := make([]ProjectRoleDefinition, 0, len(catalog.Roles))
@@ -29,42 +29,42 @@ func WorkspaceBootstrapProjectRoleCatalogSHA256(catalog ProjectRoleCatalog) (str
 	for _, input := range catalog.Roles {
 		key := strings.TrimSpace(input.Key)
 		if key == "" || strings.TrimSpace(input.Name) == "" {
-			return "", fmt.Errorf("Workspace bootstrap role key and name are required")
+			return "", fmt.Errorf("Tenant bootstrap role key and name are required")
 		}
 		if seen[key] {
-			return "", fmt.Errorf("Workspace bootstrap role %q is duplicated", key)
+			return "", fmt.Errorf("Tenant bootstrap role %q is duplicated", key)
 		}
 		seen[key] = true
-		normalized, err := normalizeWorkspaceBootstrapRoleDefinition(input)
+		normalized, err := normalizeTenantBootstrapRoleDefinition(input)
 		if err != nil {
 			return "", err
 		}
 		selected = append(selected, normalized)
 		if key == administratorRoleKey {
 			administratorFound = true
-			if !workspaceBootstrapInitialAdministratorRole(normalized) {
-				return "", fmt.Errorf("Workspace bootstrap initial administrator role %q is not manually assignable to a user", key)
+			if !tenantBootstrapInitialAdministratorRole(normalized) {
+				return "", fmt.Errorf("Tenant bootstrap initial administrator role %q is not manually assignable to a user", key)
 			}
 		}
 	}
 	if len(selected) == 0 {
-		return "", fmt.Errorf("Workspace bootstrap role catalog is empty")
+		return "", fmt.Errorf("Tenant bootstrap role catalog is empty")
 	}
 	if !administratorFound {
-		return "", fmt.Errorf("Workspace bootstrap initial administrator role %q is not registered", administratorRoleKey)
+		return "", fmt.Errorf("Tenant bootstrap initial administrator role %q is not registered", administratorRoleKey)
 	}
 	sort.Slice(selected, func(left, right int) bool { return selected[left].Key < selected[right].Key })
-	canonical, err := json.Marshal(workspaceBootstrapRoleCatalogCanonical{
-		Roles: selected, InitialWorkspaceAdministratorRoleKey: administratorRoleKey,
+	canonical, err := json.Marshal(tenantBootstrapRoleCatalogCanonical{
+		Roles: selected, InitialTenantAdministratorRoleKey: administratorRoleKey,
 	})
 	if err != nil {
-		return "", fmt.Errorf("encode Workspace bootstrap role catalog: %w", err)
+		return "", fmt.Errorf("encode Tenant bootstrap role catalog: %w", err)
 	}
 	digest := sha256.Sum256(canonical)
 	return hex.EncodeToString(digest[:]), nil
 }
 
-func workspaceBootstrapProvisionableHumanRole(role ProjectRoleDefinition) bool {
+func tenantBootstrapProvisionableHumanRole(role ProjectRoleDefinition) bool {
 	audience := strings.TrimSpace(role.Audience)
 	if audience == "" {
 		audience = "any"
@@ -77,7 +77,7 @@ func workspaceBootstrapProvisionableHumanRole(role ProjectRoleDefinition) bool {
 		(mode == "manual" || mode == "request_only")
 }
 
-func workspaceBootstrapInitialAdministratorRole(role ProjectRoleDefinition) bool {
+func tenantBootstrapInitialAdministratorRole(role ProjectRoleDefinition) bool {
 	audience := strings.TrimSpace(role.Audience)
 	if audience == "" {
 		audience = "any"
@@ -89,7 +89,7 @@ func workspaceBootstrapInitialAdministratorRole(role ProjectRoleDefinition) bool
 	return (audience == "any" || audience == "user") && mode == "manual" && strings.TrimSpace(role.RequiredBindingKey) == ""
 }
 
-func normalizeWorkspaceBootstrapRoleDefinition(input ProjectRoleDefinition) (ProjectRoleDefinition, error) {
+func normalizeTenantBootstrapRoleDefinition(input ProjectRoleDefinition) (ProjectRoleDefinition, error) {
 	input.Permissions = append([]ProjectRolePermission(nil), input.Permissions...)
 	input.ConflictRoleKeys = append([]string(nil), input.ConflictRoleKeys...)
 	input.GrantableRoleKeys = append([]string(nil), input.GrantableRoleKeys...)
@@ -124,7 +124,7 @@ func normalizeWorkspaceBootstrapRoleDefinition(input ProjectRoleDefinition) (Pro
 	for index := range input.Permissions {
 		input.Permissions[index].PermissionKey = strings.TrimSpace(input.Permissions[index].PermissionKey)
 		if err := input.Permissions[index].Validate(); err != nil {
-			return ProjectRoleDefinition{}, fmt.Errorf("Workspace bootstrap role %q has an invalid permission", input.Key)
+			return ProjectRoleDefinition{}, fmt.Errorf("Tenant bootstrap role %q has an invalid permission", input.Key)
 		}
 		if input.Permissions[index].DataPolicy != nil {
 			policy := canonicalProjectDataPolicy(*input.Permissions[index].DataPolicy)
@@ -142,26 +142,26 @@ func normalizeWorkspaceBootstrapRoleDefinition(input ProjectRoleDefinition) (Pro
 	})
 	for index := 1; index < len(input.Permissions); index++ {
 		if input.Permissions[index-1].PermissionKey == input.Permissions[index].PermissionKey {
-			return ProjectRoleDefinition{}, fmt.Errorf("Workspace bootstrap role %q has duplicate permission %q", input.Key, input.Permissions[index].PermissionKey)
+			return ProjectRoleDefinition{}, fmt.Errorf("Tenant bootstrap role %q has duplicate permission %q", input.Key, input.Permissions[index].PermissionKey)
 		}
 	}
 	var err error
-	if input.FieldPermissions, err = canonicalWorkspaceBootstrapJSON(input.FieldPermissions); err != nil {
-		return ProjectRoleDefinition{}, fmt.Errorf("canonicalize Workspace bootstrap role %q field permissions: %w", input.Key, err)
+	if input.FieldPermissions, err = canonicalTenantBootstrapJSON(input.FieldPermissions); err != nil {
+		return ProjectRoleDefinition{}, fmt.Errorf("canonicalize Tenant bootstrap role %q field permissions: %w", input.Key, err)
 	}
-	if input.ReferencePermissions, err = canonicalWorkspaceBootstrapJSON(input.ReferencePermissions); err != nil {
-		return ProjectRoleDefinition{}, fmt.Errorf("canonicalize Workspace bootstrap role %q reference permissions: %w", input.Key, err)
+	if input.ReferencePermissions, err = canonicalTenantBootstrapJSON(input.ReferencePermissions); err != nil {
+		return ProjectRoleDefinition{}, fmt.Errorf("canonicalize Tenant bootstrap role %q reference permissions: %w", input.Key, err)
 	}
-	if input.ExportRules, err = canonicalWorkspaceBootstrapJSON(input.ExportRules); err != nil {
-		return ProjectRoleDefinition{}, fmt.Errorf("canonicalize Workspace bootstrap role %q export rules: %w", input.Key, err)
+	if input.ExportRules, err = canonicalTenantBootstrapJSON(input.ExportRules); err != nil {
+		return ProjectRoleDefinition{}, fmt.Errorf("canonicalize Tenant bootstrap role %q export rules: %w", input.Key, err)
 	}
-	if input.Guardrails, err = canonicalWorkspaceBootstrapJSON(input.Guardrails); err != nil {
-		return ProjectRoleDefinition{}, fmt.Errorf("canonicalize Workspace bootstrap role %q guardrails: %w", input.Key, err)
+	if input.Guardrails, err = canonicalTenantBootstrapJSON(input.Guardrails); err != nil {
+		return ProjectRoleDefinition{}, fmt.Errorf("canonicalize Tenant bootstrap role %q guardrails: %w", input.Key, err)
 	}
 	return input, nil
 }
 
-func canonicalWorkspaceBootstrapJSON(raw json.RawMessage) (json.RawMessage, error) {
+func canonicalTenantBootstrapJSON(raw json.RawMessage) (json.RawMessage, error) {
 	if len(raw) == 0 {
 		return nil, nil
 	}

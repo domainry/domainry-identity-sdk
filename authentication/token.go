@@ -13,7 +13,7 @@ type VerifiedToken struct {
 	Audience  ApplicationKey `json:"aud"`
 	SubjectID SubjectID      `json:"sub"`
 
-	WorkspaceID           WorkspaceID           `json:"workspace_id"`
+	TenantID              TenantID              `json:"tenant_id"`
 	SessionID             SessionID             `json:"sid"`
 	AuthorizationRevision AuthorizationRevision `json:"authz_revision"`
 	AuthenticationTime    int64                 `json:"auth_time,omitempty"`

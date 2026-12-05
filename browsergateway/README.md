@@ -1,31 +1,32 @@
 # Identity browser gateway contract
 
-The browser gateway is a Workspace-scoped session boundary over the
-deployment-neutral Identity binding. Browser callers never select a tenant:
-`tenant_id` is rejected as an unknown JSON field, and `tenant_id` query values
-or `X-Tenant-ID` headers return HTTP 400 (`identity.workspace_scope_only`).
-The SDK uses `WorkspaceID` as its sole workspace boundary.
+The browser gateway is a Tenant-scoped session boundary over the
+deployment-neutral Identity binding. Browser callers may select a Tenant with
+`tenant_id` or `X-Tenant-ID`. They cannot use the customer business object
+`workspace` as that boundary: `workspace_id` JSON fields, query values, and
+`X-Workspace-ID` headers return HTTP 400. The SDK uses `TenantID` as its sole
+isolation boundary.
 
 ## Request boundary
 
 All JSON is decoded strictly. Unknown fields return HTTP 400. The session and
 federated authentication bodies accept only these fields:
 
-- `POST /auth/login`: `workspace_id`, `login`, `password`
-- `POST /auth/refresh`: `workspace_id`
-- `POST /auth/logout`: `workspace_id`
-- `POST /auth/providers/{provider}/start`: `workspace_id`,
+- `POST /auth/login`: `tenant_id`, `login`, `password`
+- `POST /auth/refresh`: `tenant_id`
+- `POST /auth/logout`: `tenant_id`
+- `POST /auth/providers/{provider}/start`: `tenant_id`,
   `return_url`, `phone`
-- `POST /auth/providers/{provider}/verify`: `workspace_id`, `state`, `code`
-- `POST /auth/code/exchange`: `workspace_id`, `code`,
+- `POST /auth/providers/{provider}/verify`: `tenant_id`, `state`, `code`
+- `POST /auth/code/exchange`: `tenant_id`, `code`,
   `return_url`
 - `POST /auth/external-accounts/{provider}/link/start`: `return_url`
 - `GET /auth/external-accounts` and
   `DELETE /auth/external-accounts/{provider}/{accountID}`: no JSON body
 - `GET /auth/providers` and `GET /auth/session`: no JSON body
 
-Workspace selectors from `X-Workspace-ID`, `workspace_id` query parameters,
-and JSON must agree. When omitted, the host's initialized Workspace is used.
+Tenant selectors from `X-Tenant-ID`, `tenant_id` query parameters,
+and JSON must agree. When omitted, the host's initialized Tenant is used.
 The application key is established by the Binding and is never accepted from
 browser input.
 
@@ -35,9 +36,9 @@ browser sends the refresh cookie using `credentials: include`.
 ## Response boundary
 
 Authenticated session JSON is projected through a browser-specific allowlist.
-It includes the Workspace ID, short-lived access token, session/user/role and
-authorization fields, but never includes `tenant_id` or `refresh_token`.
-`GET /auth/session` uses the same Workspace-only rule. Challenge responses
+It includes the Tenant ID, short-lived access token, session/user/role and
+authorization fields, but never includes `workspace_id` or `refresh_token`.
+`GET /auth/session` uses the same Tenant-only rule. Challenge responses
 contain only `status` and `challenge`.
 
 Every JSON response and logout response carries `Cache-Control: no-store`.

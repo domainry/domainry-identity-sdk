@@ -16,14 +16,14 @@ export class IdentityClient {
 	#fetch: typeof globalThis.fetch
 	#endpoint: string
 	#managementEndpoint: string
-  #workspaceId: string
+  #tenantId: string
   #listeners = new Set<(session: IdentitySession | null) => void>()
   #refreshInFlight: Promise<IdentitySession> | null = null
 
   constructor(private readonly configuration: IdentityClientConfiguration) {
-    this.#workspaceId = configuration.workspaceId?.trim() || ''
-    if (this.#workspaceId.toLowerCase() === 'default') {
-      throw new Error('workspaceId must identify an initialized workspace')
+    this.#tenantId = configuration.tenantId?.trim() || ''
+    if (this.#tenantId.toLowerCase() === 'default') {
+      throw new Error('tenantId must identify an initialized tenant')
     }
     if (!configuration.applicationKey.trim()) {
       throw new Error('applicationKey is required')
@@ -156,7 +156,7 @@ export class IdentityClient {
       {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey },
-        // The bearer token is the authoritative workspace/subject scope. Keep
+        // The bearer token is the authoritative tenant/subject scope. Keep
         // caller-controlled scope fields out of this credential mutation.
         body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
       },
@@ -191,7 +191,7 @@ export class IdentityClient {
   #send(path: string, init: RequestInit): Promise<Response> {
     const headers = new Headers(init.headers)
     headers.set('Accept', 'application/json')
-    this.#setWorkspaceHeader(headers)
+    this.#setTenantHeader(headers)
     if (init.body) headers.set('Content-Type', 'application/json')
     if (this.#accessToken) headers.set('Authorization', `Bearer ${this.#accessToken}`)
     return this.#fetch(this.#endpoint + path, { ...init, headers, credentials: 'include' })
@@ -199,7 +199,7 @@ export class IdentityClient {
 
   #body(value: Record<string, unknown>): string {
     return JSON.stringify({
-      workspace_id: this.#workspaceId || undefined,
+      tenant_id: this.#tenantId || undefined,
       ...value,
     })
   }
@@ -217,7 +217,7 @@ export class IdentityClient {
 
   #authorizedInit(init: RequestInit): RequestInit {
     const headers = new Headers(init.headers)
-    this.#setWorkspaceHeader(headers)
+    this.#setTenantHeader(headers)
     if (this.#accessToken) headers.set('Authorization', `Bearer ${this.#accessToken}`)
     else headers.delete('Authorization')
     return { ...init, headers }
@@ -231,9 +231,9 @@ export class IdentityClient {
     return Boolean(headers.get('Idempotency-Key')?.trim())
   }
 
-  #setWorkspaceHeader(headers: Headers): void {
-    if (this.#workspaceId) headers.set('X-Workspace-ID', this.#workspaceId)
-    else headers.delete('X-Workspace-ID')
+  #setTenantHeader(headers: Headers): void {
+    if (this.#tenantId) headers.set('X-Tenant-ID', this.#tenantId)
+    else headers.delete('X-Tenant-ID')
   }
 
   async #withCrossTabRefreshLock<T>(operation: () => Promise<T>): Promise<T> {
@@ -241,7 +241,7 @@ export class IdentityClient {
     if (!lockManager) return operation()
 
     const endpoint = this.#endpoint || globalThis.location?.origin || 'same-origin'
-    const lockName = `domainry.identity.refresh:${endpoint}:${this.#workspaceId || 'initialized-workspace'}`
+    const lockName = `domainry.identity.refresh:${endpoint}:${this.#tenantId || 'initialized-tenant'}`
     return lockManager.request(lockName, operation)
   }
 }

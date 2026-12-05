@@ -1,7 +1,7 @@
 export interface IdentityClientConfiguration {
 	endpoint?: string
 	managementEndpoint?: string
-  workspaceId?: string
+  tenantId?: string
   applicationKey: string
   fetch?: typeof globalThis.fetch
 }
@@ -25,7 +25,7 @@ export interface IdentityProviderChallenge {
 
 export interface IdentitySession {
   session_id: string
-  workspace_id: string
+  tenant_id: string
   access_token: string
   token_type: string
   expires_at: string
@@ -38,7 +38,7 @@ export interface IdentitySession {
 
 export interface IdentitySessionView {
   session_id: string
-  workspace_id: string
+  tenant_id: string
   subject_id: string
   authorization_revision?: string
   user: IdentitySession['user']

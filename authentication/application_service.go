@@ -10,7 +10,7 @@ import (
 
 // ApplicationServiceGrant is an exact catalog-declared capability carried by
 // a short-lived application service token. It is deliberately narrower than
-// an end-user role or workspace administrator grant.
+// an end-user role or tenant administrator grant.
 type ApplicationServiceGrant struct {
 	Resource authorization.ResourceType `json:"resource"`
 	Action   authorization.Action       `json:"action"`
@@ -70,7 +70,7 @@ func (grant ApplicationServiceGrant) Valid() bool {
 }
 
 func (request ExchangeApplicationServiceTokenRequest) Validate() error {
-	if !request.Application.WorkspaceID.Valid() || !request.Application.ApplicationKey.Valid() ||
+	if !request.Application.TenantID.Valid() || !request.Application.ApplicationKey.Valid() ||
 		!request.Audience.Valid() || strings.TrimSpace(request.Credential) == "" || len(request.Grants) == 0 {
 		return &authorization.Error{Code: "identity.application_service_exchange_invalid"}
 	}

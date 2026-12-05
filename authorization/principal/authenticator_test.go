@@ -141,7 +141,7 @@ func (authenticator *countingAuthenticator) CallCount() int {
 func externalPrincipal(bundle identity.AccessBundle) identity.Principal {
 	return identity.Principal{
 		ContractVersion: identity.PrincipalContextContractVersion,
-		Known:           true, WorkspaceID: string(bundle.Subject.WorkspaceID), UserID: string(bundle.Subject.SubjectID),
+		Known:           true, TenantID: string(bundle.Subject.TenantID), UserID: string(bundle.Subject.SubjectID),
 		AuthorizationRevision: string(bundle.AuthorizationRevision), AccessBundle: &bundle,
 	}
 }

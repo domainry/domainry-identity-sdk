@@ -12,7 +12,7 @@ var protectedIdentityHeaders = map[string]struct{}{
 	"Cookie":         {},
 	"Host":           {},
 	"User-Agent":     {},
-	"X-Workspace-Id": {},
+	"X-Tenant-Id":    {},
 }
 
 func copyIdentityHeaders(target, source http.Header) {

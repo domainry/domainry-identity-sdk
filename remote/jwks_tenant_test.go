@@ -12,7 +12,7 @@ import (
 	identity "github.com/domainry/domainry-identity-sdk"
 )
 
-func TestRemoteVerifierRequiresWorkspace(t *testing.T) {
+func TestRemoteVerifierRequiresTenant(t *testing.T) {
 	public, private, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -24,13 +24,21 @@ func TestRemoteVerifierRequiresWorkspace(t *testing.T) {
 	}
 	verifier.keys["key"], verifier.expiresAt = public, now.Add(time.Hour)
 	for _, tc := range []struct {
-		name, workspace string
-		allowed         bool
+		name    string
+		claims  map[string]any
+		allowed bool
 	}{
-		{"current", "workspace-a", true}, {"missing workspace", "", false},
+		{name: "canonical tenant", claims: map[string]any{"tenant_id": "tenant-a"}, allowed: true},
+		{name: "missing tenant", claims: map[string]any{}, allowed: false},
+		{name: "workspace is not a tenant", claims: map[string]any{"workspace_id": "workspace-a"}, allowed: false},
+		{name: "legacy short claim is not accepted", claims: map[string]any{"wid": "tenant-a"}, allowed: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			payload, _ := json.Marshal(map[string]any{"iss": "issuer", "aud": "app", "sub": "user", "workspace_id": tc.workspace, "sid": "session", "authz_revision": "revision", "jti": "token", "iat": now.Unix(), "exp": now.Add(time.Hour).Unix()})
+			claims := map[string]any{"iss": "issuer", "aud": "app", "sub": "user", "sid": "session", "authz_revision": "revision", "jti": "token", "iat": now.Unix(), "exp": now.Add(time.Hour).Unix()}
+			for key, value := range tc.claims {
+				claims[key] = value
+			}
+			payload, _ := json.Marshal(claims)
 			header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"EdDSA","typ":"JWT","kid":"key"}`))
 			signed := header + "." + base64.RawURLEncoding.EncodeToString(payload)
 			token := signed + "." + base64.RawURLEncoding.EncodeToString(ed25519.Sign(private, []byte(signed)))

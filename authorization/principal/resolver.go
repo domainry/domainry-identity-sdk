@@ -76,15 +76,15 @@ func (resolver *Resolver) Authenticate(ctx context.Context, accessToken string) 
 	// Revalidate the source session before using cached PII or authorization.
 	session, err := resolver.binding.Authentication().CurrentSession(ctx, authentication.CurrentSessionRequest{AccessToken: accessToken})
 	if err != nil {
-		resolver.Invalidate(verified.SubjectID, verified.WorkspaceID)
+		resolver.Invalidate(verified.SubjectID, verified.TenantID)
 		return identity.Principal{}, err
 	}
-	if session.SubjectID != "" && session.SubjectID != verified.SubjectID || session.WorkspaceID != "" && session.WorkspaceID != verified.WorkspaceID || strings.TrimSpace(session.User.UserID) != "" && identity.SubjectID(session.User.UserID) != verified.SubjectID {
-		resolver.Invalidate(verified.SubjectID, verified.WorkspaceID)
+	if session.SubjectID != "" && session.SubjectID != verified.SubjectID || session.TenantID != "" && session.TenantID != verified.TenantID || strings.TrimSpace(session.User.UserID) != "" && identity.SubjectID(session.User.UserID) != verified.SubjectID {
+		resolver.Invalidate(verified.SubjectID, verified.TenantID)
 		return identity.Principal{}, &identity.Error{Class: identity.ErrorClassForbidden, Code: "identity.session_subject_mismatch"}
 	}
 	if session.AuthorizationRevision != "" && identity.AuthorizationRevision(session.AuthorizationRevision) != verified.AuthorizationRevision {
-		resolver.Invalidate(verified.SubjectID, verified.WorkspaceID)
+		resolver.Invalidate(verified.SubjectID, verified.TenantID)
 		return identity.Principal{}, &identity.Error{Class: identity.ErrorClassForbidden, Code: "identity.authorization_revision_stale"}
 	}
 	cacheKey := resolverCacheKey(verified, session.ScopeRevision)
@@ -99,7 +99,7 @@ func (resolver *Resolver) Authenticate(ctx context.Context, accessToken string) 
 			resolver.handleCacheError(err)
 		}
 	}
-	requestIdentity := identity.RequestIdentity{Principal: identity.Principal{Known: true, WorkspaceID: string(verified.WorkspaceID), UserID: string(verified.SubjectID), AuthorizationRevision: string(verified.AuthorizationRevision)}, AccessToken: accessToken}
+	requestIdentity := identity.RequestIdentity{Principal: identity.Principal{Known: true, TenantID: string(verified.TenantID), UserID: string(verified.SubjectID), AuthorizationRevision: string(verified.AuthorizationRevision)}, AccessToken: accessToken}
 	bundle, err := resolver.binding.Authorization().ResolveAccess(ctx, identity.AccessBundleRequest{Identity: requestIdentity})
 	if err != nil {
 		return identity.Principal{}, err
@@ -107,7 +107,7 @@ func (resolver *Resolver) Authenticate(ctx context.Context, accessToken string) 
 	if err := bundle.Validate(now); err != nil {
 		return identity.Principal{}, err
 	}
-	if bundle.Subject.SubjectID != verified.SubjectID || bundle.Subject.WorkspaceID != verified.WorkspaceID || bundle.AuthorizationRevision != verified.AuthorizationRevision {
+	if bundle.Subject.SubjectID != verified.SubjectID || bundle.Subject.TenantID != verified.TenantID || bundle.AuthorizationRevision != verified.AuthorizationRevision {
 		return identity.Principal{}, &identity.Error{Class: identity.ErrorClassForbidden, Code: "identity.access_bundle_subject_mismatch"}
 	}
 	resolved := principalFromResolution(verified, session, bundle)
@@ -124,8 +124,8 @@ func (resolver *Resolver) Authenticate(ctx context.Context, accessToken string) 
 	return resolved, nil
 }
 
-func (resolver *Resolver) Invalidate(subject identity.SubjectID, workspace identity.WorkspaceID) {
-	if err := resolver.cache.Invalidate(context.Background(), subject, workspace); err != nil {
+func (resolver *Resolver) Invalidate(subject identity.SubjectID, tenant identity.TenantID) {
+	if err := resolver.cache.Invalidate(context.Background(), subject, tenant); err != nil {
 		resolver.handleCacheError(err)
 	}
 }
@@ -137,19 +137,19 @@ func (resolver *Resolver) handleCacheError(err error) {
 }
 
 func resolverCacheKey(token authentication.VerifiedToken, scopeRevision string) CacheKey {
-	return CacheKey{WorkspaceID: token.WorkspaceID, SubjectID: token.SubjectID, AuthorizationRevision: token.AuthorizationRevision, ScopeRevision: scopeRevision, TokenID: token.TokenID}
+	return CacheKey{TenantID: token.TenantID, SubjectID: token.SubjectID, AuthorizationRevision: token.AuthorizationRevision, ScopeRevision: scopeRevision, TokenID: token.TokenID}
 }
 
 func cachedPrincipalValid(entry CacheEntry, token authentication.VerifiedToken, now time.Time) bool {
 	principal := entry.Principal
-	if !now.Before(entry.ExpiresAt) || !principal.Known || principal.ContractVersion != identity.PrincipalContextContractVersion || identity.WorkspaceID(principal.WorkspaceID) != token.WorkspaceID || identity.SubjectID(principal.UserID) != token.SubjectID || identity.AuthorizationRevision(principal.AuthorizationRevision) != token.AuthorizationRevision || principal.AccessBundle == nil {
+	if !now.Before(entry.ExpiresAt) || !principal.Known || principal.ContractVersion != identity.PrincipalContextContractVersion || identity.TenantID(principal.TenantID) != token.TenantID || identity.SubjectID(principal.UserID) != token.SubjectID || identity.AuthorizationRevision(principal.AuthorizationRevision) != token.AuthorizationRevision || principal.AccessBundle == nil {
 		return false
 	}
 	bundle := principal.AccessBundle
 	if err := bundle.Validate(now); err != nil {
 		return false
 	}
-	return bundle.Subject.WorkspaceID == token.WorkspaceID && bundle.Subject.SubjectID == token.SubjectID && bundle.AuthorizationRevision == token.AuthorizationRevision
+	return bundle.Subject.TenantID == token.TenantID && bundle.Subject.SubjectID == token.SubjectID && bundle.AuthorizationRevision == token.AuthorizationRevision
 }
 
 func principalFromResolution(token authentication.VerifiedToken, session authentication.SessionView, bundle identity.AccessBundle) identity.Principal {
@@ -172,7 +172,7 @@ func principalFromResolution(token authentication.VerifiedToken, session authent
 	permissions = withoutDeniedPermissions(permissions, deniedPermissions)
 	return identity.Principal{
 		ContractVersion: identity.PrincipalContextContractVersion, Known: true,
-		WorkspaceID: string(token.WorkspaceID), UserID: string(token.SubjectID), RoleKey: roleKey,
+		TenantID: string(token.TenantID), UserID: string(token.SubjectID), RoleKey: roleKey,
 		AuthorizationRevision: string(token.AuthorizationRevision),
 		OrgID:                 bundle.Subject.OrgID,
 		OrgScopeIDs:           cloneStrings(bundle.Subject.OrgScopeIDs),

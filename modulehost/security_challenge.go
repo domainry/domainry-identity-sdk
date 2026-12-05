@@ -11,7 +11,7 @@ type SecurityChallengeDelivery interface {
 
 type SecurityChallengeDeliveryRequest struct {
 	ChallengeID       string `json:"challenge_id"`
-	WorkspaceID       string `json:"workspace_id"`
+	TenantID          string `json:"tenant_id"`
 	ConnectionKey     string `json:"connection_key"`
 	Channel           string `json:"channel"`
 	Destination       string `json:"destination"`

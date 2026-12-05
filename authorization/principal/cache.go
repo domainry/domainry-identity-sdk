@@ -12,10 +12,10 @@ import (
 // snapshot may be reused without consulting the authoritative Identity binding.
 const DefaultMaxCacheTTL = 5 * time.Minute
 
-// CacheKey isolates cached principals by workspace, subject, bearer authorization
+// CacheKey isolates cached principals by tenant, subject, bearer authorization
 // revision, live scope revision, and token ID. Access tokens are never cache keys.
 type CacheKey struct {
-	WorkspaceID           identity.WorkspaceID
+	TenantID              identity.TenantID
 	SubjectID             identity.SubjectID
 	AuthorizationRevision identity.AuthorizationRevision
 	ScopeRevision         string
@@ -35,7 +35,7 @@ type Cache interface {
 	Get(context.Context, CacheKey, time.Time) (CacheEntry, bool, error)
 	Set(context.Context, CacheKey, CacheEntry, time.Time) error
 	Delete(context.Context, CacheKey) error
-	Invalidate(context.Context, identity.SubjectID, identity.WorkspaceID) error
+	Invalidate(context.Context, identity.SubjectID, identity.TenantID) error
 }
 
 // CredentialCacheKey is a one-way fingerprint of an opaque access credential.
@@ -44,7 +44,7 @@ type CredentialCacheKey string
 
 // CredentialCache stores principals resolved by an explicitly composed
 // PrincipalAuthenticator. It complements Cache for external providers whose
-// opaque credential cannot yield a workspace, subject, revision, or token ID
+// opaque credential cannot yield a tenant, subject, revision, or token ID
 // until the authoritative authenticator has completed.
 type CredentialCache interface {
 	GetCredential(context.Context, CredentialCacheKey, time.Time) (CacheEntry, bool, error)
@@ -157,19 +157,19 @@ func (cache *memoryCache) DeleteCredential(ctx context.Context, key CredentialCa
 	return nil
 }
 
-func (cache *memoryCache) Invalidate(ctx context.Context, subject identity.SubjectID, workspace identity.WorkspaceID) error {
+func (cache *memoryCache) Invalidate(ctx context.Context, subject identity.SubjectID, tenant identity.TenantID) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	for key := range cache.entries {
-		if key.SubjectID == subject && key.WorkspaceID == workspace {
+		if key.SubjectID == subject && key.TenantID == tenant {
 			delete(cache.entries, key)
 		}
 	}
 	for key, entry := range cache.credentialEntries {
-		if identity.SubjectID(entry.Principal.UserID) == subject && identity.WorkspaceID(entry.Principal.WorkspaceID) == workspace {
+		if identity.SubjectID(entry.Principal.UserID) == subject && identity.TenantID(entry.Principal.TenantID) == tenant {
 			delete(cache.credentialEntries, key)
 		}
 	}

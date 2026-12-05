@@ -71,14 +71,14 @@ type HandlerProfileBindingMutation struct {
 // HandlerWorkloadAuthority is the non-secret proof carried by a governed
 // background invocation. It is not a resolved Principal: Identity must compare
 // every field with its current application-scoped workload binding before it
-// authorizes delivery. WorkspaceID is included because a module installation
-// may serve more than one host-authorized workspace.
+// authorizes delivery. TenantID is included because a module installation
+// may serve more than one host-authorized tenant.
 //
 // The value is intentionally excluded from JSON together with AccessToken.
 // HandlerDelivery is an infrastructure-only in-process capability; authority
 // must not be copied into handler payloads, receipts, or domain records.
 type HandlerWorkloadAuthority struct {
-	WorkspaceID         WorkspaceID
+	TenantID            TenantID
 	SubjectID           SubjectID
 	RoleKey             string
 	WorkflowKey         string
@@ -145,7 +145,7 @@ type HandlerInitialCredential struct {
 // HandlerBoundIdentityRequest resolves a business profile's already-persisted
 // identity_user_id. Business handlers supply that candidate identifier and,
 // through a generated wrapper, may select one exact statically published
-// profile. Identity derives workspace, actor, role, and hierarchy from the
+// profile. Identity derives tenant, actor, role, and hierarchy from the
 // bearer and returns the profile binding only after exact-user verification.
 type HandlerBoundIdentityRequest struct {
 	ContractVersion   string                         `json:"contract_version"`

@@ -22,9 +22,9 @@ func newResolverBinding() *resolverBinding {
 	clock := &resolverClock{now: time.Date(2026, 8, 26, 12, 0, 0, 0, time.UTC)}
 	return &resolverBinding{
 		clock:  clock,
-		tokens: &resolverTokens{claims: identity.VerifiedToken{SubjectID: "user-1", WorkspaceID: "workspace-1", SessionID: "session-1", AuthorizationRevision: "revision-1", AuthenticatedProvider: "wechat_mini_program", ProviderSubject: "openid-1", TokenID: "token-1", IssuedAt: clock.now.Add(-time.Minute).Unix(), ExpiresAt: clock.now.Add(time.Hour).Unix()}},
-		auth:   &resolverAuthentication{session: identity.SessionView{WorkspaceID: "workspace-1", SubjectID: "user-1", AuthorizationRevision: "revision-1", User: identity.User{UserID: "user-1"}, Roles: []identity.Role{{Key: "admin"}}, Permissions: []string{"workspace.admin"}}},
-		author: &resolverAuthorization{bundle: identity.AccessBundle{ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "revision-1", ExpiresAt: clock.now.Add(5 * time.Minute), Subject: identity.Subject{WorkspaceID: "workspace-1", SubjectID: "user-1", OrgID: "sales", OrgScopeIDs: []string{"sales", "store-a"}, ReportingScopeUserIDs: []identity.SubjectID{"user-1", "user-2"}}, FunctionGrants: []identity.FunctionGrant{{Resource: "orders", Action: "read", Effect: identity.EffectAllow}, {Resource: "workspace", Action: "admin", Effect: identity.EffectAllow}}, DataPolicies: []identity.DataPolicy{{Key: "orders.read", Resource: "orders", Action: "read", Effect: identity.EffectAllow, DataScopes: []identity.DataScope{identity.DataScopeAll}}, {Key: "workspace.admin", Resource: "workspace", Action: "admin", Effect: identity.EffectAllow, DataScopes: []identity.DataScope{identity.DataScopeAll}}}}},
+		tokens: &resolverTokens{claims: identity.VerifiedToken{SubjectID: "user-1", TenantID: "tenant-1", SessionID: "session-1", AuthorizationRevision: "revision-1", AuthenticatedProvider: "wechat_mini_program", ProviderSubject: "openid-1", TokenID: "token-1", IssuedAt: clock.now.Add(-time.Minute).Unix(), ExpiresAt: clock.now.Add(time.Hour).Unix()}},
+		auth:   &resolverAuthentication{session: identity.SessionView{TenantID: "tenant-1", SubjectID: "user-1", AuthorizationRevision: "revision-1", User: identity.User{UserID: "user-1"}, Roles: []identity.Role{{Key: "admin"}}, Permissions: []string{"tenant.admin"}}},
+		author: &resolverAuthorization{bundle: identity.AccessBundle{ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "revision-1", ExpiresAt: clock.now.Add(5 * time.Minute), Subject: identity.Subject{TenantID: "tenant-1", SubjectID: "user-1", OrgID: "sales", OrgScopeIDs: []string{"sales", "store-a"}, ReportingScopeUserIDs: []identity.SubjectID{"user-1", "user-2"}}, FunctionGrants: []identity.FunctionGrant{{Resource: "orders", Action: "read", Effect: identity.EffectAllow}, {Resource: "tenant", Action: "admin", Effect: identity.EffectAllow}}, DataPolicies: []identity.DataPolicy{{Key: "orders.read", Resource: "orders", Action: "read", Effect: identity.EffectAllow, DataScopes: []identity.DataScope{identity.DataScopeAll}}, {Key: "tenant.admin", Resource: "tenant", Action: "admin", Effect: identity.EffectAllow, DataScopes: []identity.DataScope{identity.DataScopeAll}}}}},
 	}
 }
 
@@ -112,14 +112,14 @@ func TestResolverCachesByTokenAndAuthorizationRevision(t *testing.T) {
 		if resolveErr != nil {
 			t.Fatal(resolveErr)
 		}
-		if !resolved.Known || !resolved.HasPermission("workspace.admin") || !resolved.HasPermission("orders.read") || resolved.AuthenticatedProvider != "wechat_mini_program" || resolved.ProviderSubject != "openid-1" || !reflect.DeepEqual(resolved.OrgScopeIDs, []string{"sales", "store-a"}) || !reflect.DeepEqual(resolved.ReportingScopeUserIDs, []string{"user-1", "user-2"}) {
+		if !resolved.Known || !resolved.HasPermission("tenant.admin") || !resolved.HasPermission("orders.read") || resolved.AuthenticatedProvider != "wechat_mini_program" || resolved.ProviderSubject != "openid-1" || !reflect.DeepEqual(resolved.OrgScopeIDs, []string{"sales", "store-a"}) || !reflect.DeepEqual(resolved.ReportingScopeUserIDs, []string{"user-1", "user-2"}) {
 			t.Fatalf("principal=%#v", resolved)
 		}
 	}
 	if binding.tokens.calls != 2 || binding.auth.calls != 2 || binding.author.calls != 1 {
 		t.Fatalf("token calls=%d session calls=%d bundle calls=%d", binding.tokens.calls, binding.auth.calls, binding.author.calls)
 	}
-	resolver.Invalidate("user-1", "workspace-1")
+	resolver.Invalidate("user-1", "tenant-1")
 	if _, err := resolver.Authenticate(t.Context(), "access"); err != nil {
 		t.Fatal(err)
 	}
@@ -210,15 +210,15 @@ func TestResolverRejectsBundleSubjectMismatch(t *testing.T) {
 	}
 }
 
-func TestResolverRejectsBundleWorkspaceMismatch(t *testing.T) {
+func TestResolverRejectsBundleTenantMismatch(t *testing.T) {
 	binding := newResolverBinding()
-	binding.author.bundle.Subject.WorkspaceID = "other-workspace"
+	binding.author.bundle.Subject.TenantID = "other-tenant"
 	resolver, err := identityprincipal.NewResolver(binding, identityprincipal.Options{Clock: binding.clock})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := resolver.Authenticate(t.Context(), "access"); err == nil {
-		t.Fatal("cross-workspace AccessBundle was accepted")
+		t.Fatal("cross-tenant AccessBundle was accepted")
 	}
 }
 

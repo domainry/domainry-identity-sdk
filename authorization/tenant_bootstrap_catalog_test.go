@@ -2,7 +2,7 @@ package authorization
 
 import "testing"
 
-func TestWorkspaceBootstrapProjectRoleCatalogSHA256IsCanonicalAndAuthorizationComplete(t *testing.T) {
+func TestTenantBootstrapProjectRoleCatalogSHA256IsCanonicalAndAuthorizationComplete(t *testing.T) {
 	roles := []ProjectRoleDefinition{
 		{
 			Key: "admin", Name: "Administrator", Audience: "any", AssignmentMode: "manual", SchemaHash: "schema-admin",
@@ -17,8 +17,8 @@ func TestWorkspaceBootstrapProjectRoleCatalogSHA256IsCanonicalAndAuthorizationCo
 	}
 	digest := func(inputs []ProjectRoleDefinition, administrator string) string {
 		t.Helper()
-		value, err := WorkspaceBootstrapProjectRoleCatalogSHA256(ProjectRoleCatalog{
-			Roles: inputs, InitialWorkspaceAdministratorRoleKey: administrator,
+		value, err := TenantBootstrapProjectRoleCatalogSHA256(ProjectRoleCatalog{
+			Roles: inputs, InitialTenantAdministratorRoleKey: administrator,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -48,7 +48,7 @@ func TestWorkspaceBootstrapProjectRoleCatalogSHA256IsCanonicalAndAuthorizationCo
 	}
 }
 
-func TestWorkspaceBootstrapProjectRoleCatalogSHA256ValidatesTrustedPolicy(t *testing.T) {
+func TestTenantBootstrapProjectRoleCatalogSHA256ValidatesTrustedPolicy(t *testing.T) {
 	validAdmin := ProjectRoleDefinition{Key: "admin", Name: "Admin", Audience: "user", AssignmentMode: "manual"}
 	for _, test := range []struct {
 		name  string
@@ -60,7 +60,7 @@ func TestWorkspaceBootstrapProjectRoleCatalogSHA256ValidatesTrustedPolicy(t *tes
 		{name: "request-only administrator", roles: []ProjectRoleDefinition{{Key: "admin", Name: "Admin", Audience: "user", AssignmentMode: "request_only"}}, admin: "admin"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if _, err := WorkspaceBootstrapProjectRoleCatalogSHA256(ProjectRoleCatalog{Roles: test.roles, InitialWorkspaceAdministratorRoleKey: test.admin}); err == nil {
+			if _, err := TenantBootstrapProjectRoleCatalogSHA256(ProjectRoleCatalog{Roles: test.roles, InitialTenantAdministratorRoleKey: test.admin}); err == nil {
 				t.Fatal("invalid trusted bootstrap role policy was accepted")
 			}
 		})

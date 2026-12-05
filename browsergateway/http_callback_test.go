@@ -18,7 +18,7 @@ func TestGatewayAuthorizesRegisteredHTTPCallback(t *testing.T) {
 		t.Run(callback, func(t *testing.T) {
 			var captured identity.BrowserAuthorizationRequest
 			gateway, err := New(testBinding{auth: &testAuthentication{}, ssoRequest: &captured}, Config{
-				ApplicationKey: "identity-admin", DefaultWorkspaceID: "workspace-primary",
+				ApplicationKey: "identity-admin", DefaultTenantID: "tenant-primary",
 			})
 			if err != nil {
 				t.Fatal(err)

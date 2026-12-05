@@ -9,7 +9,7 @@ const UserStatusActive = "active"
 // ApplicationScope identifies the application allowed to consume an
 // Identity projection. It deliberately excludes redirect and catalog data.
 type ApplicationScope struct {
-	WorkspaceID    WorkspaceID    `json:"workspace_id"`
+	TenantID       TenantID       `json:"tenant_id"`
 	ApplicationKey ApplicationKey `json:"application_key"`
 }
 

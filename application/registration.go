@@ -48,7 +48,7 @@ func (value *applicationServiceVerificationBinding) PublishProjectRoles(ctx cont
 }
 
 func (value *binding) scopedApplication(ctx context.Context, input identity.ApplicationRef) (identity.ApplicationRef, error) {
-	workspaceID, err := value.workspace(ctx, input.WorkspaceID)
+	tenantID, err := value.tenant(ctx, input.TenantID)
 	if err != nil {
 		return identity.ApplicationRef{}, err
 	}
@@ -56,6 +56,6 @@ func (value *binding) scopedApplication(ctx context.Context, input identity.Appl
 	if err != nil {
 		return identity.ApplicationRef{}, err
 	}
-	input.WorkspaceID, input.ApplicationKey = workspaceID, applicationKey
+	input.TenantID, input.ApplicationKey = tenantID, applicationKey
 	return input, nil
 }

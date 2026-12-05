@@ -12,7 +12,7 @@ func ConfigFromEnvironment() Config {
 	return Config{
 		Endpoint: strings.TrimSpace(os.Getenv("IDENTITY_ENDPOINT")),
 
-		WorkspaceID:        strings.TrimSpace(os.Getenv("IDENTITY_WORKSPACE_ID")),
+		TenantID:           strings.TrimSpace(os.Getenv("IDENTITY_TENANT_ID")),
 		Issuer:             strings.TrimSpace(os.Getenv("IDENTITY_ISSUER")),
 		Audience:           strings.TrimSpace(os.Getenv("IDENTITY_AUDIENCE")),
 		ServiceAccessToken: strings.TrimSpace(os.Getenv("IDENTITY_SERVICE_ACCESS_TOKEN")),

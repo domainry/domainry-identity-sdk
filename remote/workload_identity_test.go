@@ -33,7 +33,7 @@ func TestWorkflowWorkloadClientUsesApplicationCredentialAndExactReleaseScope(t *
 			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 				t.Fatal(err)
 			}
-			if request.Application != (identity.ApplicationScope{WorkspaceID: "workspace-a", ApplicationKey: "runtime-app"}) || request.ReleaseID != releaseID || request.ReleaseDigest != digest || !reflect.DeepEqual(request.Bindings, bindings) {
+			if request.Application != (identity.ApplicationScope{TenantID: "tenant-a", ApplicationKey: "runtime-app"}) || request.ReleaseID != releaseID || request.ReleaseDigest != digest || !reflect.DeepEqual(request.Bindings, bindings) {
 				t.Fatalf("apply request=%+v", request)
 			}
 			_ = json.NewEncoder(w).Encode(identity.ApplyWorkflowWorkloadBindingsResult{Bindings: []identity.WorkflowWorkloadBinding{{
@@ -47,7 +47,7 @@ func TestWorkflowWorkloadClientUsesApplicationCredentialAndExactReleaseScope(t *
 			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 				t.Fatal(err)
 			}
-			if request.Application != (identity.ApplicationScope{WorkspaceID: "workspace-a", ApplicationKey: "runtime-app"}) || request.WorkflowKey != "settlement" || request.DefinitionVersionID != "version-2" || request.ReleaseDigest != digest {
+			if request.Application != (identity.ApplicationScope{TenantID: "tenant-a", ApplicationKey: "runtime-app"}) || request.WorkflowKey != "settlement" || request.DefinitionVersionID != "version-2" || request.ReleaseDigest != digest {
 				t.Fatalf("resolve request=%+v", request)
 			}
 			_ = json.NewEncoder(w).Encode(identity.WorkflowWorkloadBinding{
@@ -62,7 +62,7 @@ func TestWorkflowWorkloadClientUsesApplicationCredentialAndExactReleaseScope(t *
 	}))
 	t.Cleanup(server.Close)
 	client, err := newClient(Config{
-		Endpoint: server.URL, WorkspaceID: "workspace-a", Audience: "runtime-app",
+		Endpoint: server.URL, TenantID: "tenant-a", Audience: "runtime-app",
 		ServiceAccessToken: "application-service-secret", HTTPClient: server.Client(),
 	})
 	if err != nil {
@@ -82,10 +82,10 @@ func TestWorkflowWorkloadClientUsesApplicationCredentialAndExactReleaseScope(t *
 		t.Fatalf("resolve result=%+v err=%v", resolved, err)
 	}
 	if _, err := workloads.GetWorkflowWorkloadBinding(t.Context(), identity.GetWorkflowWorkloadBindingRequest{
-		Application: identity.ApplicationScope{WorkspaceID: "workspace-b", ApplicationKey: "runtime-app"},
+		Application: identity.ApplicationScope{TenantID: "tenant-b", ApplicationKey: "runtime-app"},
 		WorkflowKey: "settlement", DefinitionVersionID: "version-2", ReleaseDigest: digest,
 	}); err == nil {
-		t.Fatal("cross-workspace workload lookup was accepted")
+		t.Fatal("cross-tenant workload lookup was accepted")
 	}
 	if requests != 2 {
 		t.Fatalf("remote requests=%d want=2", requests)

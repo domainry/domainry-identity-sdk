@@ -15,7 +15,7 @@ func (value credentials) ChangePassword(ctx context.Context, request identity.Ch
 	}
 	session, err := value.binding.delegate.Credentials().ChangePassword(ctx, request)
 	if err == nil {
-		err = value.binding.verifySession(ctx, session, verified.WorkspaceID)
+		err = value.binding.verifySession(ctx, session, verified.TenantID)
 	}
 	return session, err
 }
@@ -24,11 +24,11 @@ func (value credentials) ResetPassword(ctx context.Context, request identity.Res
 	if _, err := value.binding.verifyAccessToken(ctx, request.AccessToken); err != nil {
 		return err
 	}
-	workspaceID, err := value.binding.workspace(ctx, request.WorkspaceID)
+	tenantID, err := value.binding.tenant(ctx, request.TenantID)
 	if err != nil {
 		return err
 	}
-	request.WorkspaceID = workspaceID
+	request.TenantID = tenantID
 	return value.binding.delegate.Credentials().ResetPassword(ctx, request)
 }
 
@@ -36,11 +36,11 @@ func (value credentials) RevokeSessions(ctx context.Context, request identity.Re
 	if _, err := value.binding.verifyAccessToken(ctx, request.AccessToken); err != nil {
 		return err
 	}
-	workspaceID, err := value.binding.workspace(ctx, request.WorkspaceID)
+	tenantID, err := value.binding.tenant(ctx, request.TenantID)
 	if err != nil {
 		return err
 	}
-	request.WorkspaceID = workspaceID
+	request.TenantID = tenantID
 	return value.binding.delegate.Credentials().RevokeSessions(ctx, request)
 }
 

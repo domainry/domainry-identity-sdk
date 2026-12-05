@@ -19,7 +19,7 @@ func TestChallengeAwareAuthenticationReturnsChallengeWithoutInventingSession(t *
 		_, _ = w.Write([]byte(`{"status":"challenge_required","challenge":{"provider":"sms","state":"state-a","type":"otp","purpose":"login_mfa","status":"active","masked_destination":"+86 138****0000","retry_at":"2026-09-04T00:00:30Z","expires_at":"2026-09-04T00:05:00Z"}}`))
 	}))
 	authentication := authentication{client: client}
-	request := identity.PasswordLoginRequest{WorkspaceID: "workspace-a", Login: "user@example.test", Password: "password"}
+	request := identity.PasswordLoginRequest{TenantID: "tenant-a", Login: "user@example.test", Password: "password"}
 	outcome, err := authentication.LoginWithPasswordOutcome(t.Context(), request)
 	if err != nil || outcome.Status != identity.AuthenticationStatusChallengeRequired || outcome.Challenge == nil || outcome.Challenge.Purpose != "login_mfa" || outcome.Challenge.MaskedDestination == "" {
 		t.Fatalf("outcome=%#v err=%v", outcome, err)
@@ -51,28 +51,28 @@ func TestRemoteActionAssuranceKeepsBearerOutOfJSONAndUsesItForEveryProofStep(t *
 		case "/auth/action-assurance/challenges":
 			_, _ = w.Write([]byte(`{"provider":"sms","state":"state-a","purpose":"action_assurance","status":"active","expires_at":"2026-09-04T00:05:00Z"}`))
 		case "/auth/action-assurance/challenges/verify":
-			_, _ = w.Write([]byte(`{"token":"signed-receipt","workspace_id":"workspace-a","subject_id":"user-a","methods":["otp"],"expires_at":"2026-09-04T00:02:00Z"}`))
+			_, _ = w.Write([]byte(`{"token":"signed-receipt","tenant_id":"tenant-a","subject_id":"user-a","methods":["otp"],"expires_at":"2026-09-04T00:02:00Z"}`))
 		case "/auth/action-assurance/receipts/validate":
-			_, _ = w.Write([]byte(`{"token":"signed-receipt","workspace_id":"workspace-a","subject_id":"user-a","methods":["otp"],"expires_at":"2026-09-04T00:02:00Z"}`))
+			_, _ = w.Write([]byte(`{"token":"signed-receipt","tenant_id":"tenant-a","subject_id":"user-a","methods":["otp"],"expires_at":"2026-09-04T00:02:00Z"}`))
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	assurance := actionAssurance{client: client}
 	challenge, err := assurance.BeginActionAssurance(t.Context(), identity.BeginActionAssuranceRequest{
-		WorkspaceID: "workspace-a", AccessToken: "access-token-a",
+		TenantID: "tenant-a", AccessToken: "access-token-a",
 	})
 	if err != nil || challenge.State != "state-a" {
 		t.Fatalf("challenge=%#v err=%v", challenge, err)
 	}
 	receipt, err := assurance.VerifyActionAssurance(t.Context(), identity.VerifyActionAssuranceRequest{
-		WorkspaceID: "workspace-a", AccessToken: "access-token-a", Provider: "sms", State: challenge.State, Code: "123456",
+		TenantID: "tenant-a", AccessToken: "access-token-a", Provider: "sms", State: challenge.State, Code: "123456",
 	})
 	if err != nil || receipt.Token != "signed-receipt" {
 		t.Fatalf("receipt=%#v err=%v", receipt, err)
 	}
 	validated, err := assurance.ValidateActionAssuranceReceipt(t.Context(), identity.ValidateActionAssuranceReceiptRequest{
-		WorkspaceID: "workspace-a", SubjectID: "user-a", Token: receipt.Token, AccessToken: "access-token-a",
+		TenantID: "tenant-a", SubjectID: "user-a", Token: receipt.Token, AccessToken: "access-token-a",
 	})
 	if err != nil || validated.SubjectID != "user-a" {
 		t.Fatalf("validated=%#v err=%v", validated, err)

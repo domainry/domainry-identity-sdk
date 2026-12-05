@@ -32,9 +32,9 @@ func (adapter principalResolver) Resolve(ctx context.Context, request identity.P
 	if err := adapter.client.doJSON(ctx, http.MethodPost, "/identity/principal/resolve", adapter.client.serviceAccessToken, request, &resolution); err != nil {
 		return identity.PrincipalResolution{}, err
 	}
-	workspaceID := identity.WorkspaceID(adapter.client.resolveWorkspace(requestWorkspaceID(ctx)))
-	if resolution.Principal.WorkspaceID != string(workspaceID) || resolution.Principal.UserID != string(request.SubjectID) ||
-		resolution.AccessBundle.Subject.WorkspaceID != workspaceID || resolution.AccessBundle.Subject.SubjectID != request.SubjectID {
+	tenantID := identity.TenantID(adapter.client.resolveTenant(requestTenantID(ctx)))
+	if resolution.Principal.TenantID != string(tenantID) || resolution.Principal.UserID != string(request.SubjectID) ||
+		resolution.AccessBundle.Subject.TenantID != tenantID || resolution.AccessBundle.Subject.SubjectID != request.SubjectID {
 		return identity.PrincipalResolution{}, &identity.Error{Class: identity.ErrorClassUnavailable, Code: "identity.principal_response_invalid"}
 	}
 	if !resolution.Principal.Known || resolution.Principal.AuthorizationRevision == "" ||

@@ -38,9 +38,9 @@ func (value principals) Resolve(ctx context.Context, request identity.PrincipalR
 	if err != nil {
 		return identity.PrincipalResolution{}, err
 	}
-	if resolution.Principal.WorkspaceID != string(scope.WorkspaceID) ||
+	if resolution.Principal.TenantID != string(scope.TenantID) ||
 		resolution.Principal.UserID != string(request.SubjectID) ||
-		resolution.AccessBundle.Subject.WorkspaceID != scope.WorkspaceID ||
+		resolution.AccessBundle.Subject.TenantID != scope.TenantID ||
 		resolution.AccessBundle.Subject.SubjectID != request.SubjectID {
 		return identity.PrincipalResolution{}, scopeError(identity.ErrorClassUnavailable, "identity.principal_scope_invalid")
 	}

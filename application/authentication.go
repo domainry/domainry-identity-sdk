@@ -9,16 +9,16 @@ import (
 type authentication struct{ binding *binding }
 
 func (value authentication) Providers(ctx context.Context, query identity.ProviderQuery) ([]identity.Provider, error) {
-	workspaceID, err := value.binding.resolveWorkspace(ctx, query.WorkspaceID)
+	tenantID, err := value.binding.resolveTenant(ctx, query.TenantID)
 	if err != nil {
 		return nil, err
 	}
-	query.WorkspaceID = workspaceID
+	query.TenantID = tenantID
 	return value.binding.delegate.Authentication().Providers(ctx, query)
 }
 
 func (value authentication) LoginWithPassword(ctx context.Context, request identity.PasswordLoginRequest) (identity.AuthSession, error) {
-	workspaceID, err := value.binding.resolveWorkspace(ctx, request.WorkspaceID)
+	tenantID, err := value.binding.resolveTenant(ctx, request.TenantID)
 	if err != nil {
 		return identity.AuthSession{}, err
 	}
@@ -26,16 +26,16 @@ func (value authentication) LoginWithPassword(ctx context.Context, request ident
 	if err != nil {
 		return identity.AuthSession{}, err
 	}
-	request.WorkspaceID, request.ApplicationKey = workspaceID, applicationKey
+	request.TenantID, request.ApplicationKey = tenantID, applicationKey
 	session, err := value.binding.delegate.Authentication().LoginWithPassword(ctx, request)
 	if err == nil {
-		err = value.binding.verifySession(ctx, session, workspaceID)
+		err = value.binding.verifySession(ctx, session, tenantID)
 	}
 	return session, err
 }
 
 func (value authentication) LoginWithPasswordOutcome(ctx context.Context, request identity.PasswordLoginRequest) (identity.AuthenticationOutcome, error) {
-	workspaceID, err := value.binding.resolveWorkspace(ctx, request.WorkspaceID)
+	tenantID, err := value.binding.resolveTenant(ctx, request.TenantID)
 	if err != nil {
 		return identity.AuthenticationOutcome{}, err
 	}
@@ -43,11 +43,11 @@ func (value authentication) LoginWithPasswordOutcome(ctx context.Context, reques
 	if err != nil {
 		return identity.AuthenticationOutcome{}, err
 	}
-	request.WorkspaceID, request.ApplicationKey = workspaceID, applicationKey
+	request.TenantID, request.ApplicationKey = tenantID, applicationKey
 	if challengeBinding, ok := value.binding.delegate.(identity.ChallengeAuthenticationBinding); ok {
 		outcome, err := challengeBinding.ChallengeAuthentication().LoginWithPasswordOutcome(ctx, request)
 		if err == nil {
-			err = value.binding.verifyAuthenticationOutcome(ctx, outcome, workspaceID)
+			err = value.binding.verifyAuthenticationOutcome(ctx, outcome, tenantID)
 		}
 		return outcome, err
 	}
@@ -55,14 +55,14 @@ func (value authentication) LoginWithPasswordOutcome(ctx context.Context, reques
 	if err != nil {
 		return identity.AuthenticationOutcome{}, err
 	}
-	if err := value.binding.verifySession(ctx, session, workspaceID); err != nil {
+	if err := value.binding.verifySession(ctx, session, tenantID); err != nil {
 		return identity.AuthenticationOutcome{}, err
 	}
 	return identity.AuthenticationOutcome{Status: identity.AuthenticationStatusAuthenticated, Session: &session}, nil
 }
 
 func (value authentication) BeginFederatedLogin(ctx context.Context, request identity.BeginFederatedLoginRequest) (identity.ProviderChallenge, error) {
-	workspaceID, err := value.binding.resolveWorkspace(ctx, request.WorkspaceID)
+	tenantID, err := value.binding.resolveTenant(ctx, request.TenantID)
 	if err != nil {
 		return identity.ProviderChallenge{}, err
 	}
@@ -70,7 +70,7 @@ func (value authentication) BeginFederatedLogin(ctx context.Context, request ide
 	if err != nil {
 		return identity.ProviderChallenge{}, err
 	}
-	request.WorkspaceID, request.ApplicationKey = workspaceID, applicationKey
+	request.TenantID, request.ApplicationKey = tenantID, applicationKey
 	return value.binding.delegate.Authentication().BeginFederatedLogin(ctx, request)
 }
 
@@ -79,7 +79,7 @@ func (value authentication) CompleteFederatedLogin(ctx context.Context, request 
 }
 
 func (value authentication) ExchangeAuthorizationCode(ctx context.Context, request identity.ExchangeAuthorizationCodeRequest) (identity.AuthSession, error) {
-	workspaceID, err := value.binding.workspace(ctx, request.WorkspaceID)
+	tenantID, err := value.binding.tenant(ctx, request.TenantID)
 	if err != nil {
 		return identity.AuthSession{}, err
 	}
@@ -87,37 +87,37 @@ func (value authentication) ExchangeAuthorizationCode(ctx context.Context, reque
 	if err != nil {
 		return identity.AuthSession{}, err
 	}
-	request.WorkspaceID, request.ApplicationKey = workspaceID, applicationKey
+	request.TenantID, request.ApplicationKey = tenantID, applicationKey
 	session, err := value.binding.delegate.Authentication().ExchangeAuthorizationCode(ctx, request)
 	if err == nil {
-		err = value.binding.verifySession(ctx, session, workspaceID)
+		err = value.binding.verifySession(ctx, session, tenantID)
 	}
 	return session, err
 }
 
 func (value authentication) VerifyOTP(ctx context.Context, request identity.VerifyOTPRequest) (identity.AuthSession, error) {
-	workspaceID, err := value.binding.workspace(ctx, request.WorkspaceID)
+	tenantID, err := value.binding.tenant(ctx, request.TenantID)
 	if err != nil {
 		return identity.AuthSession{}, err
 	}
-	request.WorkspaceID = workspaceID
+	request.TenantID = tenantID
 	session, err := value.binding.delegate.Authentication().VerifyOTP(ctx, request)
 	if err == nil {
-		err = value.binding.verifySession(ctx, session, workspaceID)
+		err = value.binding.verifySession(ctx, session, tenantID)
 	}
 	return session, err
 }
 
 func (value authentication) VerifyOTPOutcome(ctx context.Context, request identity.VerifyOTPRequest) (identity.AuthenticationOutcome, error) {
-	workspaceID, err := value.binding.workspace(ctx, request.WorkspaceID)
+	tenantID, err := value.binding.tenant(ctx, request.TenantID)
 	if err != nil {
 		return identity.AuthenticationOutcome{}, err
 	}
-	request.WorkspaceID = workspaceID
+	request.TenantID = tenantID
 	if challengeBinding, ok := value.binding.delegate.(identity.ChallengeAuthenticationBinding); ok {
 		outcome, err := challengeBinding.ChallengeAuthentication().VerifyOTPOutcome(ctx, request)
 		if err == nil {
-			err = value.binding.verifyAuthenticationOutcome(ctx, outcome, workspaceID)
+			err = value.binding.verifyAuthenticationOutcome(ctx, outcome, tenantID)
 		}
 		return outcome, err
 	}
@@ -125,14 +125,14 @@ func (value authentication) VerifyOTPOutcome(ctx context.Context, request identi
 	if err != nil {
 		return identity.AuthenticationOutcome{}, err
 	}
-	if err := value.binding.verifySession(ctx, session, workspaceID); err != nil {
+	if err := value.binding.verifySession(ctx, session, tenantID); err != nil {
 		return identity.AuthenticationOutcome{}, err
 	}
 	return identity.AuthenticationOutcome{Status: identity.AuthenticationStatusAuthenticated, Session: &session}, nil
 }
 
 func (value authentication) RefreshSession(ctx context.Context, request identity.RefreshRequest) (identity.AuthSession, error) {
-	workspaceID, err := value.binding.workspace(ctx, request.WorkspaceID)
+	tenantID, err := value.binding.tenant(ctx, request.TenantID)
 	if err != nil {
 		return identity.AuthSession{}, err
 	}
@@ -140,16 +140,16 @@ func (value authentication) RefreshSession(ctx context.Context, request identity
 	if err != nil {
 		return identity.AuthSession{}, err
 	}
-	request.WorkspaceID, request.ApplicationKey = workspaceID, applicationKey
+	request.TenantID, request.ApplicationKey = tenantID, applicationKey
 	session, err := value.binding.delegate.Authentication().RefreshSession(ctx, request)
 	if err == nil {
-		err = value.binding.verifySession(ctx, session, workspaceID)
+		err = value.binding.verifySession(ctx, session, tenantID)
 	}
 	return session, err
 }
 
 func (value authentication) LogoutSession(ctx context.Context, request identity.LogoutRequest) error {
-	workspaceID, err := value.binding.workspace(ctx, request.WorkspaceID)
+	tenantID, err := value.binding.tenant(ctx, request.TenantID)
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func (value authentication) LogoutSession(ctx context.Context, request identity.
 	if err != nil {
 		return err
 	}
-	request.WorkspaceID, request.ApplicationKey = workspaceID, applicationKey
+	request.TenantID, request.ApplicationKey = tenantID, applicationKey
 	return value.binding.delegate.Authentication().LogoutSession(ctx, request)
 }
 
@@ -170,7 +170,7 @@ func (value authentication) CurrentSession(ctx context.Context, request identity
 	if err != nil {
 		return identity.SessionView{}, err
 	}
-	if session.WorkspaceID != verified.WorkspaceID || session.SubjectID != verified.SubjectID || session.SessionID != verified.SessionID {
+	if session.TenantID != verified.TenantID || session.SubjectID != verified.SubjectID || session.SessionID != verified.SessionID {
 		return identity.SessionView{}, scopeError(identity.ErrorClassUnavailable, "identity.session_scope_invalid")
 	}
 	return session, nil

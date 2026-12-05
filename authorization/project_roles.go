@@ -76,7 +76,7 @@ const (
 	ProjectDataPolicyIn  = "in"
 
 	ProjectSubjectClaimID                    = "id"
-	ProjectSubjectClaimWorkspaceID           = "workspace_id"
+	ProjectSubjectClaimTenantID              = "tenant_id"
 	ProjectSubjectClaimOrgID                 = "org_id"
 	ProjectSubjectClaimOrgScopeIDs           = "org_scope_ids"
 	ProjectSubjectClaimSupportOrgID          = "support_org_id"
@@ -181,7 +181,7 @@ func validateProjectDataPolicy(policy ProjectDataPolicy, depth int, nodes *int) 
 
 func projectScalarSubjectClaim(value string) bool {
 	switch value {
-	case ProjectSubjectClaimID, ProjectSubjectClaimWorkspaceID, ProjectSubjectClaimOrgID, ProjectSubjectClaimSupportOrgID:
+	case ProjectSubjectClaimID, ProjectSubjectClaimTenantID, ProjectSubjectClaimOrgID, ProjectSubjectClaimSupportOrgID:
 		return true
 	default:
 		return false
@@ -267,11 +267,11 @@ type ProjectRoleCatalog struct {
 	// application's metadata model.
 	Objects json.RawMessage         `json:"objects,omitempty"`
 	Roles   []ProjectRoleDefinition `json:"roles"`
-	// InitialWorkspaceAdministratorRoleKey is consumed only by the trusted,
-	// in-process Workspace bootstrap catalog binder. It is deliberately not
+	// InitialTenantAdministratorRoleKey is consumed only by the trusted,
+	// in-process Tenant bootstrap catalog binder. It is deliberately not
 	// serialized: public role-catalog publication and browser-facing DTOs
-	// cannot select the first Workspace administrator's role.
-	InitialWorkspaceAdministratorRoleKey string `json:"-"`
+	// cannot select the first Tenant administrator's role.
+	InitialTenantAdministratorRoleKey string `json:"-"`
 }
 
 func (catalog ProjectRoleCatalog) ValidateContract() error {

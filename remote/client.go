@@ -24,7 +24,7 @@ const (
 
 type client struct {
 	baseURL                               *url.URL
-	workspaceID                           string
+	tenantID                              string
 	applicationKey                        string
 	httpClient                            *http.Client
 	userAgent                             string
@@ -58,7 +58,7 @@ func newClient(config Config) (*client, error) {
 		userAgent = "domainry-identity-sdk-go"
 	}
 	return &client{
-		baseURL: baseURL, workspaceID: strings.TrimSpace(config.WorkspaceID), applicationKey: strings.TrimSpace(config.Audience),
+		baseURL: baseURL, tenantID: strings.TrimSpace(config.TenantID), applicationKey: strings.TrimSpace(config.Audience),
 		httpClient: telemetry.InstrumentHTTPClient(httpClient, "github.com/domainry/domainry-identity-sdk/remote"), userAgent: userAgent,
 		serviceAccessToken: strings.TrimSpace(config.ServiceAccessToken), applicationServiceVerifierAccessToken: strings.TrimSpace(config.ApplicationServiceVerifierAccessToken),
 		requestTimeout: config.RequestTimeout, retry: config.Retry,
@@ -77,14 +77,14 @@ func (c *client) resolveApplication(value string) (string, error) {
 	return value, nil
 }
 
-func (c *client) resolveWorkspace(value string) string {
+func (c *client) resolveTenant(value string) string {
 	if value = strings.TrimSpace(value); value != "" {
 		return value
 	}
 	if c == nil {
 		return ""
 	}
-	return c.workspaceID
+	return c.tenantID
 }
 
 func (c *client) now() time.Time {
@@ -196,13 +196,13 @@ func (c *client) execute(ctx context.Context, method, endpoint, accessToken, con
 	if requestBody != nil && contentType != "" {
 		request.Header.Set("Content-Type", contentType)
 	}
-	workspaceID := c.workspaceID
-	if workspaceID == "" {
-		workspaceID = strings.TrimSpace(requestcontext.WorkspaceID(ctx))
+	tenantID := c.tenantID
+	if tenantID == "" {
+		tenantID = strings.TrimSpace(requestcontext.TenantID(ctx))
 	}
-	if workspaceID != "" {
-		request.Header.Set("X-Workspace-ID", workspaceID)
-		request.Header.Set("X-Domainry-Workspace-ID", workspaceID)
+	if tenantID != "" {
+		request.Header.Set("X-Tenant-ID", tenantID)
+		request.Header.Set("X-Domainry-Tenant-ID", tenantID)
 	}
 	if c.applicationKey != "" {
 		request.Header.Set("X-Domainry-Application-Key", c.applicationKey)

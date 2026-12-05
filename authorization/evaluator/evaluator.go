@@ -352,8 +352,8 @@ func resolveIdentitySubjectValue(value any, subject identity.Subject) any {
 	switch strings.TrimPrefix(text, "$subject.") {
 	case "id":
 		return string(subject.SubjectID)
-	case "workspace_id":
-		return string(subject.WorkspaceID)
+	case "tenant_id":
+		return string(subject.TenantID)
 	case "org_id":
 		return subject.OrgID
 	case "org_scope_ids":

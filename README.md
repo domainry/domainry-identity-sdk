@@ -8,8 +8,8 @@ management CRUD, Plane types, or service-side domain implementation.
 
 - root package `identity`: the small deployment-neutral `Binding`, `Factory`,
   and application-scope contract.
-- `application`: binds a `Binding` to one workspace/application and
-  rejects cross-workspace or cross-audience reuse in both deployment modes.
+- `application`: binds a `Binding` to one tenant/application and
+  rejects cross-tenant or cross-audience reuse in both deployment modes.
 - `identity`: shared identity identifiers, users, roles, and SDK errors.
 - `authentication`: login, SSO, OTP, session, token, and credential contracts.
 - `authorization`: Principal, AccessBundle, policy, and catalog contracts.
@@ -35,12 +35,12 @@ The SDK intentionally has no public `persistence` package. Identity owns its dat
 ```go
 factory := remote.NewFactory(remote.Config{
 	Endpoint:    "https://identity.example.com",
-	WorkspaceID: "workspace-a",
+	TenantID: "tenant-a",
 	Issuer:      "https://identity.example.com",
 	Audience:    "runtime-app",
 })
 binding, err := factory.Open(ctx, identitysdk.ApplicationRef{
-	WorkspaceID: "workspace-a", ApplicationKey: "runtime-app",
+	TenantID: "tenant-a", ApplicationKey: "runtime-app",
 })
 if err != nil {
     panic(err)
@@ -93,13 +93,13 @@ safe retries, and a circuit breaker. Authentication and session mutations are
 not retried; credential mutations are retried only when the caller supplies an
 idempotency key. `ContextHeaders` propagates W3C trace headers, but does not
 forward the request/trace ID and cannot override authorization, cookies,
-or workspace scope.
+or tenant scope.
 `remote.Factory.Open` first reads `/identity/discovery` and rejects an
 incompatible protocol, policy bundle, Catalog version, issuer, deployment mode,
 or required capability before it exposes a Binding.
 
 The explicit `ApplicationRef` is authoritative in both topologies. A
-conflicting `remote.Config.WorkspaceID` or `Audience` fails startup, while a
+conflicting `remote.Config.TenantID` or `Audience` fails startup, while a
 matching scope is enforced by the `application` wrapper on login, refresh,
 token verification, authorization, credentials, and Catalog operations.
 
@@ -114,7 +114,7 @@ borrows host persistence.
 ```go
 factory := identitymodule.NewFactory(identitymodule.OptionsFromEnvironment())
 binding, err := factory.Open(ctx, identitysdk.ApplicationRef{
-	WorkspaceID: "workspace-a", ApplicationKey: "runtime-app",
+	TenantID: "tenant-a", ApplicationKey: "runtime-app",
 })
 if err != nil {
     panic(err)

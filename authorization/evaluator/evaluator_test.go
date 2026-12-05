@@ -12,7 +12,7 @@ func TestEvaluatorEnforcesFunctionDataFieldReferenceAndExportPolicies(t *testing
 	now := time.Now().UTC()
 	bundle := identity.AccessBundle{
 		ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "authz-1", ExpiresAt: now.Add(time.Minute),
-		Subject:           identity.Subject{WorkspaceID: "workspace-a", SubjectID: "user-1", OrgID: "department-a"},
+		Subject:           identity.Subject{TenantID: "tenant-a", SubjectID: "user-1", OrgID: "department-a"},
 		FunctionGrants:    []identity.FunctionGrant{{Resource: "invoice", Action: "read", Effect: identity.EffectAllow}},
 		DataPolicies:      []identity.DataPolicy{{Key: "same-department", Resource: "invoice", Action: "read", Effect: identity.EffectAllow, Predicate: identity.Predicate{Fact: "org_id", Operator: identity.OperatorEqual, Value: "$subject.org_id"}}},
 		FieldPolicies:     []identity.FieldPolicy{{Resource: "invoice", Field: "number", Read: true, Export: true}, {Resource: "invoice", Field: "amount", Read: true, Write: true}},
@@ -51,7 +51,7 @@ func TestEvaluatorEnforcesFunctionDataFieldReferenceAndExportPolicies(t *testing
 
 func TestEvaluatorAndSQLCompilerFailClosed(t *testing.T) {
 	now := time.Now().UTC()
-	bundle := identity.AccessBundle{ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute), Subject: identity.Subject{WorkspaceID: "workspace", SubjectID: "subject"}, FunctionGrants: []identity.FunctionGrant{{Resource: "invoice", Action: "read", Effect: identity.EffectAllow}}, DataPolicies: []identity.DataPolicy{{Key: "unsupported", Resource: "invoice", Action: "read", Effect: identity.EffectAllow, Predicate: identity.Predicate{Fact: "owner_id", Operator: "regex", Value: ".*"}}}}
+	bundle := identity.AccessBundle{ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute), Subject: identity.Subject{TenantID: "tenant", SubjectID: "subject"}, FunctionGrants: []identity.FunctionGrant{{Resource: "invoice", Action: "read", Effect: identity.EffectAllow}}, DataPolicies: []identity.DataPolicy{{Key: "unsupported", Resource: "invoice", Action: "read", Effect: identity.EffectAllow, Predicate: identity.Predicate{Fact: "owner_id", Operator: "regex", Value: ".*"}}}}
 	if _, err := Evaluate(bundle, identity.AccessRequest{ObjectKey: "invoice", Action: "read"}, identity.ResourceFacts{"owner_id": "subject"}, now); err == nil {
 		t.Fatal("unsupported operator did not fail closed")
 	}
@@ -76,7 +76,7 @@ func TestFunctionGrantDoesNotInventRecordAccess(t *testing.T) {
 	now := time.Now().UTC()
 	bundle := identity.AccessBundle{
 		ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute),
-		Subject:        identity.Subject{WorkspaceID: "workspace", SubjectID: "subject"},
+		Subject:        identity.Subject{TenantID: "tenant", SubjectID: "subject"},
 		FunctionGrants: []identity.FunctionGrant{{Resource: "invoice", Action: "read", Effect: identity.EffectAllow}},
 	}
 	decision, err := Evaluate(bundle, identity.AccessRequest{ObjectKey: "invoice", Action: "read"}, identity.ResourceFacts{"id": "invoice-1"}, now)
@@ -97,7 +97,7 @@ func TestAllDataScopeCompilesWithoutARecordWhereClause(t *testing.T) {
 	now := time.Now().UTC()
 	bundle := identity.AccessBundle{
 		ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute),
-		Subject:        identity.Subject{WorkspaceID: "workspace", SubjectID: "subject"},
+		Subject:        identity.Subject{TenantID: "tenant", SubjectID: "subject"},
 		FunctionGrants: []identity.FunctionGrant{{Resource: "invoice", Action: "read", Effect: identity.EffectAllow}},
 		DataPolicies: []identity.DataPolicy{{
 			Key: "invoice-read-all", Resource: "invoice", Action: "read", Effect: identity.EffectAllow,
@@ -135,7 +135,7 @@ func TestEvaluatorAppliesExactBundleEntriesWithoutWeakeningExplicitDenies(t *tes
 	now := time.Now().UTC()
 	bundle := identity.AccessBundle{
 		ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute),
-		Subject:        identity.Subject{WorkspaceID: "workspace", SubjectID: "subject"},
+		Subject:        identity.Subject{TenantID: "tenant", SubjectID: "subject"},
 		FunctionGrants: []identity.FunctionGrant{{Resource: "invoice", Action: "read", Effect: identity.EffectAllow}, {Resource: "invoice", Action: "delete", Effect: identity.EffectDeny}},
 		DataPolicies:   []identity.DataPolicy{{Key: "invoice-read", Resource: "invoice", Action: "read", Effect: identity.EffectAllow, Predicate: identity.Predicate{Fact: "id", Operator: identity.OperatorExists, Value: true}}},
 		FieldPolicies:  []identity.FieldPolicy{{Resource: "*", Field: "*", Read: true, Write: true, Export: true}, {Resource: "invoice", Field: "secret", Read: false}},
@@ -177,7 +177,7 @@ func TestRecordFilterRequiresCurrentFunctionGrantAndAppliesGuardrails(t *testing
 	now := time.Now().UTC()
 	bundle := identity.AccessBundle{
 		ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute),
-		Subject:      identity.Subject{WorkspaceID: "workspace", SubjectID: "subject", OrgScopeIDs: []string{"sales", "sales-east"}},
+		Subject:      identity.Subject{TenantID: "tenant", SubjectID: "subject", OrgScopeIDs: []string{"sales", "sales-east"}},
 		DataPolicies: []identity.DataPolicy{{Key: "all", Resource: "invoice", Action: "read", Effect: identity.EffectAllow, Predicate: identity.Predicate{Fact: "id", Operator: identity.OperatorExists, Value: true}}},
 	}
 	filter, err := CompileRecordFilter(bundle, "invoice", "read", now)
@@ -229,7 +229,7 @@ func TestWriteDataPolicyAuthorizesExactMutationOperationsOnlyAfterFunctionGrant(
 	now := time.Now().UTC()
 	bundle := identity.AccessBundle{
 		ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute),
-		Subject: identity.Subject{WorkspaceID: "workspace", SubjectID: "wechat-user"},
+		Subject: identity.Subject{TenantID: "tenant", SubjectID: "wechat-user"},
 		FunctionGrants: []identity.FunctionGrant{
 			{Resource: "course_favorite", Action: "create", Effect: identity.EffectAllow},
 			{Resource: "member", Action: "self_enroll", Effect: identity.EffectAllow},
@@ -273,7 +273,7 @@ func TestWriteDataPolicyCarriesAuditDenialAcrossMutationActions(t *testing.T) {
 	now := time.Now().UTC()
 	bundle := identity.AccessBundle{
 		ContractVersion: identity.CurrentPolicyBundleVersion, AuthorizationRevision: "authz", ExpiresAt: now.Add(time.Minute),
-		Subject:      identity.Subject{WorkspaceID: "workspace", SubjectID: "subject"},
+		Subject:      identity.Subject{TenantID: "tenant", SubjectID: "subject"},
 		DataPolicies: []identity.DataPolicy{{Key: "owned-create", Resource: "favorite", Action: "create", Effect: identity.EffectAllow, Predicate: identity.Predicate{Fact: "owner_id", Operator: identity.OperatorEqual, Value: "$subject.id"}, AuditDenial: true}},
 	}
 	required, err := AuditDenialRequired(bundle, "favorite", "create", now)
@@ -416,7 +416,7 @@ func TestAuditDenialRequiredMatchesResourceAndAction(t *testing.T) {
 		ContractVersion:       identity.CurrentPolicyBundleVersion,
 		AuthorizationRevision: "authorization",
 		ExpiresAt:             now.Add(time.Hour),
-		Subject:               identity.Subject{WorkspaceID: "workspace", SubjectID: "user"},
+		Subject:               identity.Subject{TenantID: "tenant", SubjectID: "user"},
 		DataPolicies: []identity.DataPolicy{
 			{Key: "order-read", Resource: "order", Action: "read", Effect: identity.EffectAllow, Predicate: identity.Predicate{Fact: "id", Operator: identity.OperatorExists, Value: true}},
 			{Key: "order-update", Resource: "order", Action: "update", Effect: identity.EffectAllow, Predicate: identity.Predicate{Fact: "id", Operator: identity.OperatorExists, Value: true}, AuditDenial: true},

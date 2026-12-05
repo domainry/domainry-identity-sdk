@@ -31,8 +31,8 @@ func (c *client) completeFederatedLogin(ctx context.Context, provider string, va
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("User-Agent", c.userAgent)
-	if c.workspaceID != "" {
-		request.Header.Set("X-Workspace-ID", c.workspaceID)
+	if c.tenantID != "" {
+		request.Header.Set("X-Tenant-ID", c.tenantID)
 	}
 	httpClient := *c.httpClient
 	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

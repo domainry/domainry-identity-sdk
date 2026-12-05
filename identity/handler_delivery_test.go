@@ -15,7 +15,7 @@ func TestHandlerContractsDoNotSerializeBearerOrDerivedAuthority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(payload), "secret-bearer") || strings.Contains(string(payload), "workspace") || strings.Contains(string(payload), "actor") {
+	if strings.Contains(string(payload), "secret-bearer") || strings.Contains(string(payload), "tenant") || strings.Contains(string(payload), "workspace") || strings.Contains(string(payload), "actor") {
 		t.Fatalf("serialized handler authority: %s", payload)
 	}
 	if !HandlerUserCreate.Valid() || !HandlerUserUpdate.Valid() || !HandlerUserDisable.Valid() || HandlerUserOperation("other").Valid() {
@@ -64,7 +64,7 @@ func TestHandlerBoundIdentityCarriesOnlyRequestedBindingCAS(t *testing.T) {
 
 func TestHandlerContractsDoNotSerializeWorkloadAuthority(t *testing.T) {
 	authority := &HandlerWorkloadAuthority{
-		WorkspaceID: "workspace-1", SubjectID: "workflow:directory-sync", RoleKey: "directory_sync_service",
+		TenantID: "tenant-1", SubjectID: "workflow:directory-sync", RoleKey: "directory_sync_service",
 		WorkflowKey: "directory-sync", DefinitionVersionID: "definition-1", DefinitionVersion: 3,
 		ReleaseID: "release-1", ReleaseDigest: "release-digest", TaskID: "task-1", SourceEventID: "event-1",
 	}
@@ -76,7 +76,7 @@ func TestHandlerContractsDoNotSerializeWorkloadAuthority(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, forbidden := range []string{"workspace-1", "workflow:directory-sync", "release-digest", "task-1"} {
+		for _, forbidden := range []string{"tenant-1", "workflow:directory-sync", "release-digest", "task-1"} {
 			if strings.Contains(string(payload), forbidden) {
 				t.Fatalf("serialized workload authority %q: %s", forbidden, payload)
 			}

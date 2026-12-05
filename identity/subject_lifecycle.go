@@ -14,10 +14,10 @@ type SystemSubjects interface {
 }
 
 type SubjectErasureRequest struct {
-	WorkspaceID string          `json:"workspace_id"`
-	SubjectID   string          `json:"subject_id"`
-	RequestID   string          `json:"request_id"`
-	LegalHolds  json.RawMessage `json:"legal_holds,omitempty"`
+	TenantID   string          `json:"tenant_id"`
+	SubjectID  string          `json:"subject_id"`
+	RequestID  string          `json:"request_id"`
+	LegalHolds json.RawMessage `json:"legal_holds,omitempty"`
 }
 
 type SystemSubjectBinding interface{ SystemSubjects() SystemSubjects }

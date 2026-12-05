@@ -39,7 +39,7 @@ func TestRemoteClientRetriesOnlyReplaySafeRequests(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	client, err := newClient(Config{
-		Endpoint: server.URL, WorkspaceID: "workspace-a", Audience: "runtime-app", HTTPClient: server.Client(),
+		Endpoint: server.URL, TenantID: "tenant-a", Audience: "runtime-app", HTTPClient: server.Client(),
 		Retry: RetryPolicy{MaxAttempts: 2, InitialBackoff: time.Nanosecond, MaxBackoff: time.Nanosecond},
 	})
 	if err != nil {
@@ -50,7 +50,7 @@ func TestRemoteClientRetriesOnlyReplaySafeRequests(t *testing.T) {
 		t.Fatalf("health=%v reads=%d err=%v", health, reads.Load(), err)
 	}
 	before := reads.Load()
-	_, err = (authentication{client: client}).LoginWithPassword(t.Context(), identity.PasswordLoginRequest{WorkspaceID: "workspace-a", Login: "admin@example.com", Password: "password"})
+	_, err = (authentication{client: client}).LoginWithPassword(t.Context(), identity.PasswordLoginRequest{TenantID: "tenant-a", Login: "admin@example.com", Password: "password"})
 	if err == nil || reads.Load() != before || logins.Load() != 1 {
 		t.Fatalf("login err=%v logins=%d unrelated reads=%d", err, logins.Load(), reads.Load())
 	}
@@ -68,7 +68,7 @@ func TestRemoteClientCircuitBreakerUsesOneRecoveryProbe(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: http.NoBody, Request: request}, nil
 	})
 	client, err := newClient(Config{
-		Endpoint: "https://identity.example.com", WorkspaceID: "workspace-a", Audience: "runtime-app", HTTPClient: &http.Client{Transport: transport}, Clock: clock,
+		Endpoint: "https://identity.example.com", TenantID: "tenant-a", Audience: "runtime-app", HTTPClient: &http.Client{Transport: transport}, Clock: clock,
 		Retry: RetryPolicy{MaxAttempts: 1}, CircuitBreaker: CircuitBreakerPolicy{FailureThreshold: 2, OpenDuration: time.Minute},
 	})
 	if err != nil {
@@ -96,13 +96,13 @@ func TestRemoteClientPropagatesSafeContextHeaders(t *testing.T) {
 		if r.Header.Get(telemetry.RequestIDHeader) != "4bf92f3577b34da6a3ce929d0e0e4736" || r.Header.Get("traceparent") == "" || r.Header.Get("X-Correlation-ID") != "" {
 			t.Fatalf("trace headers=%v", r.Header)
 		}
-		if r.Header.Get("Authorization") != "Bearer access-token" || r.Header.Get("X-Workspace-ID") != "workspace-a" || r.Header.Get("Cookie") != "" {
+		if r.Header.Get("Authorization") != "Bearer access-token" || r.Header.Get("X-Tenant-ID") != "tenant-a" || r.Header.Get("Cookie") != "" {
 			t.Fatalf("protected headers=%v", r.Header)
 		}
-		_, _ = w.Write([]byte(`{"session_id":"session-1","workspace_id":"workspace-a","subject_id":"user-1","authorization_revision":"revision-1","user":{"user_id":"user-1"}}`))
+		_, _ = w.Write([]byte(`{"session_id":"session-1","tenant_id":"tenant-a","subject_id":"user-1","authorization_revision":"revision-1","user":{"user_id":"user-1"}}`))
 	}))
 	t.Cleanup(server.Close)
-	client, err := newClient(Config{Endpoint: server.URL, WorkspaceID: "workspace-a", Audience: "runtime-app", HTTPClient: server.Client()})
+	client, err := newClient(Config{Endpoint: server.URL, TenantID: "tenant-a", Audience: "runtime-app", HTTPClient: server.Client()})
 	if err != nil {
 		t.Fatal(err)
 	}

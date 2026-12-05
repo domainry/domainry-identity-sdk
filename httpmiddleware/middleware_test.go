@@ -241,13 +241,13 @@ func TestRequirePasswordChangedOwnsTemporaryPasswordBusinessGate(t *testing.T) {
 
 func TestRouteGuardHelpersUseOnlySDKRequestIdentity(t *testing.T) {
 	middleware, err := New(&authenticatorStub{principal: identitysdk.Principal{
-		Known: true, UserID: "user-a", WorkspaceID: "workspace-a", AccessBundle: permissionBundle("workspace.admin"),
+		Known: true, UserID: "user-a", TenantID: "tenant-a", AccessBundle: permissionBundle("tenant.admin"),
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	called := false
-	protected := middleware.AuthenticatedFunc(middleware.PermissionFunc("workspace.admin")(func(w http.ResponseWriter, _ *http.Request) {
+	protected := middleware.AuthenticatedFunc(middleware.PermissionFunc("tenant.admin")(func(w http.ResponseWriter, _ *http.Request) {
 		called = true
 		w.WriteHeader(http.StatusNoContent)
 	}))

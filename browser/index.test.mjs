@@ -4,7 +4,7 @@ import test from 'node:test'
 import { IdentityClient, IdentityClientError, parseIdentityHTTPErrorResponse } from './dist/index.js'
 
 const session = {
-  session_id: 'session-1', workspace_id: 'workspace-primary', access_token: 'access-1',
+  session_id: 'session-1', tenant_id: 'tenant-primary', access_token: 'access-1',
   token_type: 'Bearer', expires_at: '2026-08-27T00:00:00Z',
   user: { id: 1, user_id: 'user-1', name: 'User', email: 'user@example.test', version: 1, status: 'active' },
   roles: [], default_role: '', permissions: [], must_change_password: false,
@@ -40,7 +40,7 @@ test('keeps access credentials in memory and sends cookie-bound requests', async
   const requests = []
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: new Proxy({}, { get() { throw new Error('storage must not be used') } }) })
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-a', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-a', applicationKey: 'runtime-app',
     fetch: async (url, init) => {
       requests.push([url, init])
       return new Response(JSON.stringify(session), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -50,15 +50,15 @@ test('keeps access credentials in memory and sends cookie-bound requests', async
   assert.equal(client.accessToken(), 'access-1')
   assert.equal(requests[0][1].credentials, 'include')
   const loginBody = JSON.parse(requests[0][1].body)
-  assert.equal(loginBody.workspace_id, 'workspace-a')
-  assert.equal('tenant_id' in loginBody, false)
-  assert.equal(new Headers(requests[0][1].headers).get('X-Workspace-ID'), 'workspace-a')
+  assert.equal(loginBody.tenant_id, 'tenant-a')
+  assert.equal('workspace_id' in loginBody, false)
+  assert.equal(new Headers(requests[0][1].headers).get('X-Tenant-ID'), 'tenant-a')
   await client.currentSession()
   assert.equal(new Headers(requests[1][1].headers).get('Authorization'), 'Bearer access-1')
-  assert.equal(new Headers(requests[1][1].headers).get('X-Workspace-ID'), 'workspace-a')
+  assert.equal(new Headers(requests[1][1].headers).get('X-Tenant-ID'), 'tenant-a')
 })
 
-test('omits workspace scope so the initialized installation resolves it and rejects the reserved legacy value', async () => {
+test('omits tenant scope so the initialized installation resolves it and rejects the reserved legacy value', async () => {
   const requests = []
   const client = new IdentityClient({
     endpoint: 'https://runtime.example.test', applicationKey: 'runtime-app',
@@ -70,9 +70,9 @@ test('omits workspace scope so the initialized installation resolves it and reje
 
   await client.loginWithPassword('user@example.test', 'secret')
 
-  assert.equal(new Headers(requests[0][1].headers).has('X-Workspace-ID'), false)
-  assert.equal('workspace_id' in JSON.parse(requests[0][1].body), false)
-  assert.throws(() => new IdentityClient({ workspaceId: 'default', applicationKey: 'runtime-app' }), /initialized workspace/)
+  assert.equal(new Headers(requests[0][1].headers).has('X-Tenant-ID'), false)
+  assert.equal('tenant_id' in JSON.parse(requests[0][1].body), false)
+  assert.throws(() => new IdentityClient({ tenantId: 'default', applicationKey: 'runtime-app' }), /initialized tenant/)
 })
 
 test('targets Identity management endpoints through the configured Identity base URL', async () => {
@@ -80,7 +80,7 @@ test('targets Identity management endpoints through the configured Identity base
 	const client = new IdentityClient({
 		endpoint: 'https://identity.example.test/api/browser',
 		managementEndpoint: 'https://identity.example.test/api',
-		workspaceId: 'workspace-a', applicationKey: 'runtime-app',
+		tenantId: 'tenant-a', applicationKey: 'runtime-app',
 		fetch: async (url, init) => {
 			requests.push([String(url), init])
 			return new Response(JSON.stringify({ items: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -91,13 +91,13 @@ test('targets Identity management endpoints through the configured Identity base
 
 	assert.equal(response.status, 200)
 	assert.equal(requests[0][0], 'https://identity.example.test/api/identity/users')
-	assert.equal(new Headers(requests[0][1].headers).get('X-Workspace-ID'), 'workspace-a')
+	assert.equal(new Headers(requests[0][1].headers).get('X-Tenant-ID'), 'tenant-a')
 })
 
 test('clears the in-memory access token even when remote logout fails', async () => {
   let calls = 0
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-primary', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-primary', applicationKey: 'runtime-app',
     fetch: async () => {
       calls++
       if (calls === 1) return new Response(JSON.stringify(session), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -112,7 +112,7 @@ test('clears the in-memory access token even when remote logout fails', async ()
 test('uses the same provider contract for OTP without exposing refresh credentials', async () => {
   const requests = []
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-primary', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-primary', applicationKey: 'runtime-app',
     fetch: async (url, init) => {
       requests.push([url, init])
       const body = url.endsWith('/start')
@@ -124,11 +124,13 @@ test('uses the same provider contract for OTP without exposing refresh credentia
   const challenge = await client.beginProvider('sms', { phone: '+8613800000000' })
   assert.equal(challenge.state, 'state-1')
   assert.equal(JSON.parse(requests[0][1].body).phone, '+8613800000000')
-  assert.equal('tenant_id' in JSON.parse(requests[0][1].body), false)
+  assert.equal(JSON.parse(requests[0][1].body).tenant_id, 'tenant-primary')
+  assert.equal('workspace_id' in JSON.parse(requests[0][1].body), false)
   await client.verifyOTP('sms', challenge.state, '123456')
   assert.equal(client.accessToken(), 'access-1')
   assert.equal(JSON.parse(requests[1][1].body).code, '123456')
-  assert.equal('tenant_id' in JSON.parse(requests[1][1].body), false)
+  assert.equal(JSON.parse(requests[1][1].body).tenant_id, 'tenant-primary')
+  assert.equal('workspace_id' in JSON.parse(requests[1][1].body), false)
   assert.equal(requests[1][1].credentials, 'include')
 })
 
@@ -137,7 +139,7 @@ test('coalesces concurrent refreshes into one rotating-cookie request', async ()
   let releaseRefresh
   const refreshReleased = new Promise((resolve) => { releaseRefresh = resolve })
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-primary', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-primary', applicationKey: 'runtime-app',
     fetch: async (url) => {
       assert.match(url, /\/auth\/refresh$/)
       refreshCalls++
@@ -160,7 +162,7 @@ test('coalesces concurrent refreshes into one rotating-cookie request', async ()
 test('releases the single-flight refresh after failure', async () => {
   let refreshCalls = 0
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-primary', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-primary', applicationKey: 'runtime-app',
     fetch: async () => {
       refreshCalls++
       if (refreshCalls === 1) {
@@ -183,7 +185,7 @@ test('clears a stale in-memory credential when refresh is rejected', async () =>
   let calls = 0
   let cleared = false
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-primary', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-primary', applicationKey: 'runtime-app',
     fetch: async () => {
       calls++
       if (calls === 1) return new Response(JSON.stringify(session), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -202,7 +204,7 @@ test('clears a stale in-memory credential when refresh is rejected', async () =>
 test('scopes password changes from the bearer token rather than JSON fields', async () => {
   const requests = []
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-a', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-a', applicationKey: 'runtime-app',
     fetch: async (url, init) => {
       requests.push([url, init])
       return new Response(JSON.stringify(session), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -212,7 +214,7 @@ test('scopes password changes from the bearer token rather than JSON fields', as
   await client.changePassword('secret', 'new-secret', 'password-change-1')
   const body = JSON.parse(requests[1][1].body)
   assert.deepEqual(body, { current_password: 'secret', new_password: 'new-secret' })
-  assert.equal(new Headers(requests[1][1].headers).get('X-Workspace-ID'), 'workspace-a')
+  assert.equal(new Headers(requests[1][1].headers).get('X-Tenant-ID'), 'tenant-a')
 })
 
 test('reauthorizes concurrent safe Runtime requests with one refresh', async () => {
@@ -220,7 +222,7 @@ test('reauthorizes concurrent safe Runtime requests with one refresh', async () 
   let runtimeCalls = 0
   let refreshed = false
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-primary', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-primary', applicationKey: 'runtime-app',
     fetch: async (url, init) => {
       if (String(url).endsWith('/auth/refresh')) {
         refreshCalls++
@@ -231,7 +233,7 @@ test('reauthorizes concurrent safe Runtime requests with one refresh', async () 
       runtimeCalls++
       const headers = new Headers(init?.headers)
       const authorization = headers.get('Authorization')
-      assert.equal(headers.get('X-Workspace-ID'), 'workspace-primary')
+      assert.equal(headers.get('X-Tenant-ID'), 'tenant-primary')
       if (!refreshed) return new Response(JSON.stringify({ code: 'auth.token_expired' }), { status: 401 })
       assert.equal(authorization, 'Bearer access-1')
       return new Response(JSON.stringify({ ok: true }), { status: 200 })
@@ -250,7 +252,7 @@ test('reauthorizes concurrent safe Runtime requests with one refresh', async () 
 test('does not replay an unsafe mutation without an idempotency key', async () => {
   let calls = 0
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-primary', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-primary', applicationKey: 'runtime-app',
     fetch: async () => {
       calls++
       return new Response(JSON.stringify({ code: 'auth.token_expired' }), { status: 401 })
@@ -270,7 +272,7 @@ test('derives replay safety from Request method and preserves idempotent body', 
   let refreshCalls = 0
   const bodies = []
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-primary', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-primary', applicationKey: 'runtime-app',
     fetch: async (input) => {
       if (String(input) === 'https://runtime.example.test/auth/refresh') {
         refreshCalls++
@@ -298,7 +300,7 @@ test('derives replay safety from Request method and preserves idempotent body', 
 test('does not treat a non-idempotent Request mutation as a GET', async () => {
   let calls = 0
   const client = new IdentityClient({
-    endpoint: 'https://runtime.example.test', workspaceId: 'workspace-primary', applicationKey: 'runtime-app',
+    endpoint: 'https://runtime.example.test', tenantId: 'tenant-primary', applicationKey: 'runtime-app',
     fetch: async () => {
       calls++
       return new Response(JSON.stringify({ code: 'auth.token_expired' }), { status: 401 })

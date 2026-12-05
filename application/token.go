@@ -22,7 +22,7 @@ func (value tokens) Verify(ctx context.Context, request identity.VerifyTokenRequ
 	if err != nil {
 		return identity.VerifiedToken{}, err
 	}
-	if _, err := value.binding.workspace(ctx, verified.WorkspaceID); err != nil {
+	if _, err := value.binding.tenant(ctx, verified.TenantID); err != nil {
 		return identity.VerifiedToken{}, err
 	}
 	if verified.Audience != value.binding.application.ApplicationKey {

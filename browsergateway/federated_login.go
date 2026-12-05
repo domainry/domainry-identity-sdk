@@ -58,11 +58,11 @@ func (gateway *Gateway) AuthorizeBrowserApplication(w http.ResponseWriter, r *ht
 }
 
 func (gateway *Gateway) Providers(w http.ResponseWriter, r *http.Request) {
-	workspaceID, ok := gateway.workspaceID(w, r, "")
+	tenantID, ok := gateway.tenantID(w, r, "")
 	if !ok {
 		return
 	}
-	providers, err := gateway.binding.Authentication().Providers(r.Context(), identity.ProviderQuery{WorkspaceID: workspaceID})
+	providers, err := gateway.binding.Authentication().Providers(r.Context(), identity.ProviderQuery{TenantID: tenantID})
 	if err != nil {
 		gateway.writeError(w, r, err)
 		return
@@ -75,7 +75,7 @@ func (gateway *Gateway) StartProvider(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost && !gateway.decodeJSON(w, r, &request) {
 		return
 	}
-	workspaceID, ok := gateway.workspaceID(w, r, request.WorkspaceID)
+	tenantID, ok := gateway.tenantID(w, r, request.TenantID)
 	if !ok {
 		return
 	}
@@ -87,7 +87,7 @@ func (gateway *Gateway) StartProvider(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	challenge, err := gateway.binding.Authentication().BeginFederatedLogin(r.Context(), identity.BeginFederatedLoginRequest{
-		WorkspaceID: workspaceID, ApplicationKey: gateway.config.ApplicationKey,
+		TenantID: tenantID, ApplicationKey: gateway.config.ApplicationKey,
 		Provider: r.PathValue("provider"), ReturnURL: request.ReturnURL, Phone: request.Phone,
 	})
 	if err != nil {
@@ -98,7 +98,7 @@ func (gateway *Gateway) StartProvider(w http.ResponseWriter, r *http.Request) {
 }
 
 func (gateway *Gateway) ProviderCallback(w http.ResponseWriter, r *http.Request) {
-	if gateway.rejectNonWorkspaceBoundary(w, r) {
+	if gateway.rejectNonTenantBoundary(w, r) {
 		return
 	}
 	values := map[string]string{}
@@ -113,7 +113,7 @@ func (gateway *Gateway) ProviderCallback(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		if _, present := r.PostForm["tenant_id"]; present {
-			gateway.writeCode(w, r, http.StatusBadRequest, "identity.workspace_scope_only")
+			gateway.writeCode(w, r, http.StatusBadRequest, "identity.tenant_scope_only")
 			return
 		}
 		for key, entries := range r.PostForm {
@@ -152,18 +152,18 @@ func (gateway *Gateway) VerifyProvider(w http.ResponseWriter, r *http.Request) {
 	if !gateway.decodeJSON(w, r, &browserRequest) {
 		return
 	}
-	workspaceID, ok := gateway.workspaceID(w, r, browserRequest.WorkspaceID)
+	tenantID, ok := gateway.tenantID(w, r, browserRequest.TenantID)
 	if !ok {
 		return
 	}
-	request := identity.VerifyOTPRequest{WorkspaceID: workspaceID, Provider: r.PathValue("provider"), State: browserRequest.State, Code: browserRequest.Code}
+	request := identity.VerifyOTPRequest{TenantID: tenantID, Provider: r.PathValue("provider"), State: browserRequest.State, Code: browserRequest.Code}
 	if challengeBinding, ok := gateway.binding.(identity.ChallengeAuthenticationBinding); ok {
 		outcome, err := challengeBinding.ChallengeAuthentication().VerifyOTPOutcome(r.Context(), request)
 		if err != nil {
 			gateway.writeError(w, r, err)
 			return
 		}
-		gateway.writeBrowserAuthenticationOutcome(w, r, workspaceID, outcome)
+		gateway.writeBrowserAuthenticationOutcome(w, r, tenantID, outcome)
 		return
 	}
 	session, err := gateway.binding.Authentication().VerifyOTP(r.Context(), request)
@@ -179,7 +179,7 @@ func (gateway *Gateway) ExchangeAuthorizationCode(w http.ResponseWriter, r *http
 	if !gateway.decodeJSON(w, r, &browserRequest) {
 		return
 	}
-	workspaceID, ok := gateway.workspaceID(w, r, browserRequest.WorkspaceID)
+	tenantID, ok := gateway.tenantID(w, r, browserRequest.TenantID)
 	if !ok {
 		return
 	}
@@ -188,7 +188,7 @@ func (gateway *Gateway) ExchangeAuthorizationCode(w http.ResponseWriter, r *http
 		return
 	}
 	request := identity.ExchangeAuthorizationCodeRequest{
-		WorkspaceID: workspaceID, Code: browserRequest.Code,
+		TenantID: tenantID, Code: browserRequest.Code,
 		ApplicationKey: gateway.config.ApplicationKey, ReturnURL: browserRequest.ReturnURL, CodeVerifier: browserRequest.CodeVerifier,
 	}
 	session, err := gateway.binding.Authentication().ExchangeAuthorizationCode(r.Context(), request)

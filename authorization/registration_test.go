@@ -19,7 +19,7 @@ func testPermissionDefinition(resourceKey, operationKey, label, category, source
 
 func TestApplicationRegistrationAndPermissionSnapshotValidation(t *testing.T) {
 	registration := ApplicationRegistration{
-		Application:  ApplicationRef{WorkspaceID: "workspace", ApplicationKey: "runtime"},
+		Application:  ApplicationRef{TenantID: "tenant", ApplicationKey: "runtime"},
 		RedirectURLs: []string{"https://runtime.example/auth/callback", "http://localhost:3100/auth/callback", "https://runtime.example/auth/callback"},
 	}
 	if err := registration.ValidateContract(); err != nil {

@@ -5,7 +5,7 @@ import "context"
 type AuthSession struct {
 	SessionID SessionID `json:"session_id,omitempty"`
 
-	WorkspaceID           string   `json:"workspace_id"`
+	TenantID              string   `json:"tenant_id"`
 	AccessToken           string   `json:"access_token"`
 	RefreshToken          string   `json:"refresh_token,omitempty"`
 	TokenType             string   `json:"token_type"`
@@ -79,18 +79,18 @@ type AuthenticationOutcome struct {
 }
 
 type ProviderQuery struct {
-	WorkspaceID WorkspaceID `json:"workspace_id"`
+	TenantID TenantID `json:"tenant_id"`
 }
 
 type PasswordLoginRequest struct {
-	WorkspaceID    WorkspaceID    `json:"workspace_id"`
+	TenantID       TenantID       `json:"tenant_id"`
 	ApplicationKey ApplicationKey `json:"application_key,omitempty"`
 	Login          string         `json:"login"`
 	Password       string         `json:"password"`
 }
 
 type ProviderPasswordLoginRequest struct {
-	WorkspaceID    WorkspaceID    `json:"workspace_id"`
+	TenantID       TenantID       `json:"tenant_id"`
 	ApplicationKey ApplicationKey `json:"application_key,omitempty"`
 	Provider       string         `json:"provider"`
 	Login          string         `json:"login"`
@@ -98,7 +98,7 @@ type ProviderPasswordLoginRequest struct {
 }
 
 type BeginFederatedLoginRequest struct {
-	WorkspaceID    WorkspaceID    `json:"workspace_id"`
+	TenantID       TenantID       `json:"tenant_id"`
 	ApplicationKey ApplicationKey `json:"application_key,omitempty"`
 	Provider       string         `json:"provider"`
 	ReturnURL      string         `json:"return_url,omitempty"`
@@ -120,21 +120,21 @@ type FederatedLoginCompletion struct {
 }
 
 type VerifyOTPRequest struct {
-	WorkspaceID WorkspaceID `json:"workspace_id"`
-	Provider    string      `json:"provider"`
-	State       string      `json:"state"`
-	Code        string      `json:"code"`
+	TenantID TenantID `json:"tenant_id"`
+	Provider string   `json:"provider"`
+	State    string   `json:"state"`
+	Code     string   `json:"code"`
 }
 
 type RefreshRequest struct {
-	WorkspaceID    WorkspaceID    `json:"workspace_id"`
+	TenantID       TenantID       `json:"tenant_id"`
 	ApplicationKey ApplicationKey `json:"application_key"`
 	SessionID      SessionID      `json:"session_id,omitempty"`
 	RefreshToken   string         `json:"refresh_token,omitempty"`
 }
 
 type LogoutRequest struct {
-	WorkspaceID    WorkspaceID    `json:"workspace_id"`
+	TenantID       TenantID       `json:"tenant_id"`
 	ApplicationKey ApplicationKey `json:"application_key"`
 	SessionID      SessionID      `json:"session_id,omitempty"`
 	RefreshToken   string         `json:"refresh_token,omitempty"`
@@ -145,7 +145,7 @@ type CurrentSessionRequest struct {
 }
 
 type ExchangeAuthorizationCodeRequest struct {
-	WorkspaceID    WorkspaceID    `json:"workspace_id"`
+	TenantID       TenantID       `json:"tenant_id"`
 	Code           string         `json:"code"`
 	ApplicationKey ApplicationKey `json:"application_key"`
 	ReturnURL      string         `json:"return_url"`
@@ -184,7 +184,7 @@ type BrowserSingleSignOn interface {
 type SessionView struct {
 	SessionID SessionID `json:"session_id,omitempty"`
 
-	WorkspaceID           WorkspaceID           `json:"workspace_id"`
+	TenantID              TenantID              `json:"tenant_id"`
 	SubjectID             SubjectID             `json:"subject_id"`
 	AuthorizationRevision AuthorizationRevision `json:"authorization_revision,omitempty"`
 	ScopeRevision         string                `json:"scope_revision,omitempty"`
@@ -211,12 +211,12 @@ type ExternalAccount struct {
 }
 
 type ListExternalAccountsRequest struct {
-	WorkspaceID WorkspaceID `json:"workspace_id"`
-	AccessToken string      `json:"-"`
+	TenantID    TenantID `json:"tenant_id"`
+	AccessToken string   `json:"-"`
 }
 
 type StartExternalAccountLinkRequest struct {
-	WorkspaceID    WorkspaceID    `json:"workspace_id"`
+	TenantID       TenantID       `json:"tenant_id"`
 	ApplicationKey ApplicationKey `json:"application_key"`
 	AccessToken    string         `json:"-"`
 	Provider       string         `json:"provider"`
@@ -224,10 +224,10 @@ type StartExternalAccountLinkRequest struct {
 }
 
 type UnbindExternalAccountRequest struct {
-	WorkspaceID WorkspaceID `json:"workspace_id"`
-	AccessToken string      `json:"-"`
-	Provider    string      `json:"provider"`
-	AccountID   string      `json:"account_id"`
+	TenantID    TenantID `json:"tenant_id"`
+	AccessToken string   `json:"-"`
+	Provider    string   `json:"provider"`
+	AccountID   string   `json:"account_id"`
 }
 
 // ExternalAccountManager is an optional authenticated browser capability.
@@ -276,19 +276,19 @@ type ChangePasswordRequest struct {
 }
 
 type ResetPasswordRequest struct {
-	AccessToken        string      `json:"-"`
-	WorkspaceID        WorkspaceID `json:"workspace_id"`
-	SubjectID          SubjectID   `json:"subject_id"`
-	NewPassword        string      `json:"new_password"`
-	MustChangePassword bool        `json:"must_change_password"`
-	IdempotencyKey     string      `json:"-"`
+	AccessToken        string    `json:"-"`
+	TenantID           TenantID  `json:"tenant_id"`
+	SubjectID          SubjectID `json:"subject_id"`
+	NewPassword        string    `json:"new_password"`
+	MustChangePassword bool      `json:"must_change_password"`
+	IdempotencyKey     string    `json:"-"`
 }
 
 type RevokeSessionsRequest struct {
-	AccessToken    string      `json:"-"`
-	WorkspaceID    WorkspaceID `json:"workspace_id"`
-	SubjectID      SubjectID   `json:"subject_id"`
-	IdempotencyKey string      `json:"-"`
+	AccessToken    string    `json:"-"`
+	TenantID       TenantID  `json:"tenant_id"`
+	SubjectID      SubjectID `json:"subject_id"`
+	IdempotencyKey string    `json:"-"`
 }
 
 type CredentialManager interface {

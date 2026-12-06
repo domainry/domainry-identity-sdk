@@ -13,7 +13,6 @@ type AuthSession struct {
 	User                  User               `json:"user"`
 	Roles                 []Role             `json:"roles"`
 	DefaultRole           string             `json:"default_role"`
-	ActiveRole            string             `json:"active_role"`
 	Permissions           []string           `json:"permissions"`
 	MustChangePassword    bool               `json:"must_change_password"`
 	TenantMemberships     []TenantMembership `json:"tenant_memberships,omitempty"`
@@ -168,18 +167,6 @@ type CurrentSessionRequest struct {
 	AccessToken string `json:"-"`
 }
 
-// SwitchRoleRequest rotates the current browser session into one assigned
-// role. AccessToken and RefreshToken identify the same live session; neither
-// credential is accepted from browser JSON by Browser Gateway.
-type SwitchRoleRequest struct {
-	TenantID       TenantID       `json:"tenant_id"`
-	ApplicationKey ApplicationKey `json:"application_key"`
-	SessionID      SessionID      `json:"session_id,omitempty"`
-	AccessToken    string         `json:"-"`
-	RefreshToken   string         `json:"-"`
-	RoleKey        string         `json:"role_key"`
-}
-
 // CompleteTenantSelectionRequest consumes a post-authentication, one-time
 // selection credential. It does not accept an existing access or refresh
 // credential because no Tenant-bound session exists yet.
@@ -187,7 +174,6 @@ type CompleteTenantSelectionRequest struct {
 	TenantID            TenantID       `json:"tenant_id"`
 	ApplicationKey      ApplicationKey `json:"application_key"`
 	SelectionCredential string         `json:"selection_credential"`
-	RoleKey             string         `json:"role_key,omitempty"`
 }
 
 // SwitchTenantRequest rotates an existing live session into another active
@@ -198,7 +184,6 @@ type SwitchTenantRequest struct {
 	ApplicationKey ApplicationKey `json:"application_key"`
 	AccessToken    string         `json:"-"`
 	RefreshToken   string         `json:"-"`
-	RoleKey        string         `json:"role_key,omitempty"`
 }
 
 type ExchangeAuthorizationCodeRequest struct {
@@ -248,17 +233,9 @@ type SessionView struct {
 	User                  User                  `json:"user"`
 	Roles                 []Role                `json:"roles"`
 	DefaultRole           string                `json:"default_role,omitempty"`
-	ActiveRole            string                `json:"active_role,omitempty"`
 	Permissions           []string              `json:"permissions,omitempty"`
 	MustChangePassword    bool                  `json:"must_change_password"`
 	TenantMemberships     []TenantMembership    `json:"tenant_memberships,omitempty"`
-}
-
-// SessionRoleAuthentication is optional so resource-only Identity bindings
-// do not acquire session-mutation authority. A successful switch must rotate
-// the refresh credential and return a newly signed role-bounded access token.
-type SessionRoleAuthentication interface {
-	SwitchSessionRole(context.Context, SwitchRoleRequest) (AuthSession, error)
 }
 
 // SessionTenantAuthentication is optional because a Tenant-bound embedded

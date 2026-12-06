@@ -112,9 +112,6 @@ type testAuthentication struct {
 	logoutError             error
 	currentRequest          identity.CurrentSessionRequest
 	currentSession          identity.SessionView
-	switchRoleRequest       identity.SwitchRoleRequest
-	switchRoleSession       identity.AuthSession
-	switchRoleError         error
 	completeTenantRequest   identity.CompleteTenantSelectionRequest
 	switchTenantRequest     identity.SwitchTenantRequest
 	switchTenantSession     identity.AuthSession
@@ -186,18 +183,6 @@ func (authentication *testAuthentication) CurrentSession(_ context.Context, requ
 		return authentication.currentSession, nil
 	}
 	return identity.SessionView{TenantID: "tenant-primary", SubjectID: "user-1"}, nil
-}
-func (authentication *testAuthentication) SwitchSessionRole(_ context.Context, request identity.SwitchRoleRequest) (identity.AuthSession, error) {
-	authentication.switchRoleRequest = request
-	if authentication.switchRoleError != nil {
-		return identity.AuthSession{}, authentication.switchRoleError
-	}
-	if authentication.switchRoleSession.AccessToken != "" {
-		return authentication.switchRoleSession, nil
-	}
-	session := fakeAuthSession("switched-refresh")
-	session.ActiveRole = request.RoleKey
-	return session, nil
 }
 func (authentication *testAuthentication) CompleteTenantSelection(_ context.Context, request identity.CompleteTenantSelectionRequest) (identity.AuthSession, error) {
 	authentication.completeTenantRequest = request
@@ -507,57 +492,6 @@ func TestGatewaySessionDerivesTenantFromAccessTokenWhenSelectorIsOmitted(t *test
 	}
 }
 
-func TestGatewaySwitchRoleUsesBearerAndHTTPOnlyRefreshCredential(t *testing.T) {
-	authentication := &testAuthentication{}
-	request := httptest.NewRequest(http.MethodPost, "/browser/auth/session/role", strings.NewReader(`{"role_key":"engineer"}`))
-	request.Header.Set("Authorization", "Bearer access")
-	request.AddCookie(&http.Cookie{Name: DefaultRefreshCookieName, Value: "cookie-refresh"})
-	response := httptest.NewRecorder()
-	newTestGateway(t, authentication).ServeHTTP(response, request)
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
-	}
-	if authentication.switchRoleRequest.AccessToken != "access" || authentication.switchRoleRequest.RefreshToken != "cookie-refresh" ||
-		authentication.switchRoleRequest.TenantID != "tenant-primary" || authentication.switchRoleRequest.ApplicationKey != "identity-admin" ||
-		authentication.switchRoleRequest.RoleKey != "engineer" {
-		t.Fatalf("switch request=%#v", authentication.switchRoleRequest)
-	}
-	if !strings.Contains(response.Body.String(), `"active_role":"engineer"`) {
-		t.Fatalf("active role missing: %s", response.Body.String())
-	}
-	cookies := response.Result().Cookies()
-	if len(cookies) != 1 || cookies[0].Value != "switched-refresh" {
-		t.Fatalf("rotated cookie=%#v", cookies)
-	}
-}
-
-func TestGatewaySwitchRoleDoesNotClearValidSessionForUnavailableRole(t *testing.T) {
-	authentication := &testAuthentication{switchRoleError: &identity.Error{Class: identity.ErrorClassForbidden, Code: "identity.session_role_unavailable"}}
-	request := httptest.NewRequest(http.MethodPost, "/browser/auth/session/role", strings.NewReader(`{"role_key":"unassigned"}`))
-	request.Header.Set("Authorization", "Bearer access")
-	request.AddCookie(&http.Cookie{Name: DefaultRefreshCookieName, Value: "cookie-refresh"})
-	response := httptest.NewRecorder()
-	newTestGateway(t, authentication).ServeHTTP(response, request)
-
-	if response.Code != http.StatusForbidden || len(response.Result().Cookies()) != 0 {
-		t.Fatalf("status=%d cookies=%#v body=%s", response.Code, response.Result().Cookies(), response.Body.String())
-	}
-}
-
-func TestGatewaySwitchRoleRejectsRefreshCredentialInJSON(t *testing.T) {
-	authentication := &testAuthentication{}
-	request := httptest.NewRequest(http.MethodPost, "/browser/auth/session/role", strings.NewReader(`{"role_key":"engineer","refresh_token":"javascript-secret"}`))
-	request.Header.Set("Authorization", "Bearer access")
-	request.AddCookie(&http.Cookie{Name: DefaultRefreshCookieName, Value: "cookie-refresh"})
-	response := httptest.NewRecorder()
-	newTestGateway(t, authentication).ServeHTTP(response, request)
-
-	if response.Code != http.StatusBadRequest || authentication.switchRoleRequest.RoleKey != "" {
-		t.Fatalf("status=%d request=%#v body=%s", response.Code, authentication.switchRoleRequest, response.Body.String())
-	}
-}
-
 func TestGatewayKeepsTenantSelectionCredentialInHTTPOnlyCookie(t *testing.T) {
 	expiresAt := time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339)
 	authentication := &testAuthentication{loginOutcome: identity.AuthenticationOutcome{
@@ -595,14 +529,13 @@ func TestGatewayKeepsTenantSelectionCredentialInHTTPOnlyCookie(t *testing.T) {
 
 func TestGatewayConsumesTenantSelectionIntoTenantBoundSession(t *testing.T) {
 	authentication := &testAuthentication{}
-	request := httptest.NewRequest(http.MethodPost, "/browser/auth/session/tenant", strings.NewReader(`{"tenant_id":"tenant-b","role_key":"admin"}`))
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/session/tenant", strings.NewReader(`{"tenant_id":"tenant-b"}`))
 	request.AddCookie(&http.Cookie{Name: DefaultTenantSelectionCookieName, Value: "selection-secret"})
 	response := httptest.NewRecorder()
 	newTestGateway(t, authentication).ServeHTTP(response, request)
 
 	if response.Code != http.StatusOK || authentication.completeTenantRequest.TenantID != "tenant-b" ||
-		authentication.completeTenantRequest.ApplicationKey != "identity-admin" || authentication.completeTenantRequest.SelectionCredential != "selection-secret" ||
-		authentication.completeTenantRequest.RoleKey != "admin" {
+		authentication.completeTenantRequest.ApplicationKey != "identity-admin" || authentication.completeTenantRequest.SelectionCredential != "selection-secret" {
 		t.Fatalf("status=%d request=%#v body=%s", response.Code, authentication.completeTenantRequest, response.Body.String())
 	}
 	var clearedSelection, rotatedRefresh bool

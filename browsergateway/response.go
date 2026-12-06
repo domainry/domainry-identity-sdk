@@ -28,7 +28,6 @@ type browserSession struct {
 	User                  identity.User               `json:"user"`
 	Roles                 []identity.Role             `json:"roles"`
 	DefaultRole           string                      `json:"default_role"`
-	ActiveRole            string                      `json:"active_role"`
 	Permissions           []string                    `json:"permissions"`
 	MustChangePassword    bool                        `json:"must_change_password"`
 	TenantMemberships     []identity.TenantMembership `json:"tenant_memberships,omitempty"`
@@ -45,7 +44,6 @@ type browserSessionView struct {
 	User                  identity.User                  `json:"user"`
 	Roles                 []identity.Role                `json:"roles"`
 	DefaultRole           string                         `json:"default_role,omitempty"`
-	ActiveRole            string                         `json:"active_role,omitempty"`
 	Permissions           []string                       `json:"permissions,omitempty"`
 	MustChangePassword    bool                           `json:"must_change_password"`
 	TenantMemberships     []identity.TenantMembership    `json:"tenant_memberships,omitempty"`
@@ -61,7 +59,6 @@ func newBrowserSession(session identity.AuthSession) browserSession {
 		User:                  session.User,
 		Roles:                 session.Roles,
 		DefaultRole:           session.DefaultRole,
-		ActiveRole:            session.ActiveRole,
 		Permissions:           session.Permissions,
 		MustChangePassword:    session.MustChangePassword,
 		TenantMemberships:     session.TenantMemberships,
@@ -80,7 +77,6 @@ func newBrowserSessionView(session identity.SessionView) browserSessionView {
 		User:                  session.User,
 		Roles:                 session.Roles,
 		DefaultRole:           session.DefaultRole,
-		ActiveRole:            session.ActiveRole,
 		Permissions:           session.Permissions,
 		MustChangePassword:    session.MustChangePassword,
 		TenantMemberships:     session.TenantMemberships,

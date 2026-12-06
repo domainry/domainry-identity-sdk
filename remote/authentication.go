@@ -215,30 +215,6 @@ func (adapter authentication) CurrentSession(ctx context.Context, request identi
 	return session, nil
 }
 
-func (adapter authentication) SwitchSessionRole(ctx context.Context, request identity.SwitchRoleRequest) (identity.AuthSession, error) {
-	if err := adapter.requireTenant(request.TenantID); err != nil {
-		return identity.AuthSession{}, err
-	}
-	request.TenantID = identity.TenantID(adapter.client.resolveTenant(string(request.TenantID)))
-	applicationKey, err := adapter.client.resolveApplication(string(request.ApplicationKey))
-	if err != nil {
-		return identity.AuthSession{}, err
-	}
-	roleKey := strings.TrimSpace(request.RoleKey)
-	if strings.TrimSpace(request.AccessToken) == "" || strings.TrimSpace(request.RefreshToken) == "" || roleKey == "" {
-		return identity.AuthSession{}, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "identity.session_role_switch_invalid"}
-	}
-	payload := map[string]string{
-		"tenant_id": string(request.TenantID), "application_key": applicationKey,
-		"refresh_token": strings.TrimSpace(request.RefreshToken), "role_key": roleKey,
-	}
-	var session identity.AuthSession
-	if err := adapter.client.doJSON(ctx, http.MethodPost, "/auth/session/role", request.AccessToken, payload, &session); err != nil {
-		return identity.AuthSession{}, err
-	}
-	return session, nil
-}
-
 func (adapter authentication) CompleteTenantSelection(ctx context.Context, request identity.CompleteTenantSelectionRequest) (identity.AuthSession, error) {
 	applicationKey, err := adapter.client.resolveApplication(string(request.ApplicationKey))
 	if err != nil {
@@ -246,7 +222,6 @@ func (adapter authentication) CompleteTenantSelection(ctx context.Context, reque
 	}
 	request.ApplicationKey = identity.ApplicationKey(applicationKey)
 	request.SelectionCredential = strings.TrimSpace(request.SelectionCredential)
-	request.RoleKey = strings.TrimSpace(request.RoleKey)
 	if !request.TenantID.Valid() || request.SelectionCredential == "" {
 		return identity.AuthSession{}, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "identity.session_tenant_switch_invalid"}
 	}
@@ -268,13 +243,12 @@ func (adapter authentication) SwitchSessionTenant(ctx context.Context, request i
 	request.ApplicationKey = identity.ApplicationKey(applicationKey)
 	request.AccessToken = strings.TrimSpace(request.AccessToken)
 	request.RefreshToken = strings.TrimSpace(request.RefreshToken)
-	request.RoleKey = strings.TrimSpace(request.RoleKey)
 	if !request.TenantID.Valid() || request.AccessToken == "" || request.RefreshToken == "" {
 		return identity.AuthSession{}, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "identity.session_tenant_switch_invalid"}
 	}
 	payload := map[string]string{
 		"tenant_id": string(request.TenantID), "application_key": applicationKey,
-		"refresh_token": request.RefreshToken, "role_key": request.RoleKey,
+		"refresh_token": request.RefreshToken,
 	}
 	var session identity.AuthSession
 	if err := adapter.client.doJSON(ctx, http.MethodPost, "/auth/session/tenant", request.AccessToken, payload, &session); err != nil {

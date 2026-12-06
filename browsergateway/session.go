@@ -166,49 +166,6 @@ func (gateway *Gateway) Session(w http.ResponseWriter, r *http.Request) {
 	gateway.writeJSON(w, http.StatusOK, newBrowserSessionView(session))
 }
 
-func (gateway *Gateway) SwitchSessionRole(w http.ResponseWriter, r *http.Request) {
-	var browserRequest browserRoleSwitchRequest
-	if !gateway.decodeJSON(w, r, &browserRequest) {
-		return
-	}
-	roleKey := strings.TrimSpace(browserRequest.RoleKey)
-	if roleKey == "" {
-		gateway.writeCode(w, r, http.StatusBadRequest, "identity.session_role_required")
-		return
-	}
-	accessToken := bearerToken(r.Header.Get("Authorization"))
-	if accessToken == "" {
-		gateway.writeCode(w, r, http.StatusUnauthorized, "auth.token_required")
-		return
-	}
-	refreshToken, ok := gateway.refreshToken(r)
-	if !ok {
-		gateway.writeCode(w, r, http.StatusUnauthorized, "auth.refresh_token_required")
-		return
-	}
-	tenantID, ok := gateway.refreshSessionTenantID(w, r, browserRequest.TenantID, refreshToken)
-	if !ok {
-		return
-	}
-	authentication, ok := gateway.binding.Authentication().(identity.SessionRoleAuthentication)
-	if !ok {
-		gateway.writeCode(w, r, http.StatusServiceUnavailable, "identity.session_role_switch_unavailable")
-		return
-	}
-	session, err := authentication.SwitchSessionRole(r.Context(), identity.SwitchRoleRequest{
-		TenantID: tenantID, ApplicationKey: gateway.config.ApplicationKey,
-		AccessToken: accessToken, RefreshToken: refreshToken, RoleKey: roleKey,
-	})
-	if err != nil {
-		if invalidRoleSwitchCredential(err) {
-			gateway.clearRefreshCookie(w)
-		}
-		gateway.writeError(w, r, err)
-		return
-	}
-	gateway.writeBrowserSession(w, r, session)
-}
-
 func (gateway *Gateway) SwitchSessionTenant(w http.ResponseWriter, r *http.Request) {
 	var browserRequest browserTenantSwitchRequest
 	if !gateway.decodeJSON(w, r, &browserRequest) {
@@ -226,8 +183,6 @@ func (gateway *Gateway) SwitchSessionTenant(w http.ResponseWriter, r *http.Reque
 	accessToken := bearerToken(r.Header.Get("Authorization"))
 	refreshToken, hasRefresh := gateway.refreshToken(r)
 	selectionCredential, hasSelection := gateway.tenantSelectionCredential(r)
-	roleKey := strings.TrimSpace(browserRequest.RoleKey)
-
 	var session identity.AuthSession
 	var err error
 	switch {
@@ -238,12 +193,12 @@ func (gateway *Gateway) SwitchSessionTenant(w http.ResponseWriter, r *http.Reque
 		}
 		session, err = authentication.SwitchSessionTenant(r.Context(), identity.SwitchTenantRequest{
 			TenantID: browserRequest.TenantID, ApplicationKey: gateway.config.ApplicationKey,
-			AccessToken: accessToken, RefreshToken: refreshToken, RoleKey: roleKey,
+			AccessToken: accessToken, RefreshToken: refreshToken,
 		})
 	case hasSelection:
 		session, err = authentication.CompleteTenantSelection(r.Context(), identity.CompleteTenantSelectionRequest{
 			TenantID: browserRequest.TenantID, ApplicationKey: gateway.config.ApplicationKey,
-			SelectionCredential: selectionCredential, RoleKey: roleKey,
+			SelectionCredential: selectionCredential,
 		})
 	default:
 		gateway.writeCode(w, r, http.StatusUnauthorized, "auth.tenant_selection_required")
@@ -253,7 +208,7 @@ func (gateway *Gateway) SwitchSessionTenant(w http.ResponseWriter, r *http.Reque
 		if hasSelection && invalidTenantSelectionCredential(err) {
 			gateway.clearTenantSelectionCookie(w)
 		}
-		if hasRefresh && invalidRoleSwitchCredential(err) {
+		if hasRefresh && invalidSessionMutationCredential(err) {
 			gateway.clearRefreshCookie(w)
 		}
 		gateway.writeError(w, r, err)
@@ -340,7 +295,7 @@ func invalidRefreshCredential(err error) bool {
 	return sdkError.Class == identity.ErrorClassBadRequest || sdkError.Class == identity.ErrorClassForbidden
 }
 
-func invalidRoleSwitchCredential(err error) bool {
+func invalidSessionMutationCredential(err error) bool {
 	var sdkError *identity.Error
 	if !errors.As(err, &sdkError) {
 		return false

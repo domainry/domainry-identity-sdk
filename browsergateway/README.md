@@ -15,8 +15,7 @@ federated authentication bodies accept only these fields:
 - `POST /auth/login`: `tenant_id`, `login`, `password`
 - `POST /auth/refresh`: `tenant_id`
 - `POST /auth/logout`: `tenant_id`
-- `POST /auth/session/role`: `tenant_id`, `role_key`
-- `POST /auth/session/tenant`: `tenant_id`, optional `role_key`
+- `POST /auth/session/tenant`: `tenant_id`
 - `POST /auth/providers/{provider}/start`: `tenant_id`,
   `return_url`, `phone`
 - `POST /auth/providers/{provider}/verify`: `tenant_id`, `state`, `code`
@@ -34,13 +33,6 @@ browser input.
 
 `refresh_token` is not a valid JSON field on any browser session mutation. A
 browser sends the refresh cookie using `credentials: include`.
-
-Role switching is a session mutation rather than a presentation preference.
-The gateway requires the current Bearer token and HttpOnly refresh cookie,
-then asks Identity to verify that both credentials identify the same live
-session and that `role_key` is currently assigned. Success rotates the refresh
-credential and returns a newly signed, role-bounded session with
-`active_role`; selecting an unavailable role leaves the valid session intact.
 
 An installation subject may own more than one active Tenant membership. After
 credential and MFA verification, Identity returns
@@ -70,9 +62,8 @@ The refresh credential is carried only by a cookie with an explicit path,
 set `Secure` in production (the standalone Identity server does so from its
 production environment setting).
 
-- Successful password, OTP, authorization-code, password-change, and refresh
-  operations issue or atomically rotate the cookie. A successful role switch
-  also rotates it.
+- Successful password, OTP, authorization-code, password-change, refresh, and
+  Tenant-switch operations issue or atomically rotate the cookie.
 - A post-authentication Tenant-selection credential uses a separate,
   short-lived HttpOnly cookie. Successful selection consumes and expires that
   cookie while issuing the ordinary rotating refresh cookie.

@@ -61,7 +61,7 @@ func (factory *Factory) Open(ctx context.Context, application identity.Applicati
 	delegate := &binding{client: client, tokens: verifier, descriptor: identity.Descriptor{
 		ProtocolVersion: identity.CurrentProtocolVersion, BundleVersion: identity.CurrentPolicyBundleVersion,
 		AuthorizationVersion: identity.CurrentAuthorizationContractVersion, Mode: identity.DeploymentModeSaaS, Issuer: issuer, Audience: audience,
-		Capabilities: []string{"authentication", "challenge_authentication", "action_assurance", "token_verification", "authorization", "principal_resolution", "workflow_workload_identity", "identity_projection", "application_registration", "permission_reconciliation", "project_role_catalog", "credentials", "oidc", "saml"},
+		Capabilities: []string{"authentication", "challenge_authentication", "session_tenant_authentication", "action_assurance", "token_verification", "authorization", "principal_resolution", "workflow_workload_identity", "identity_projection", "application_registration", "permission_reconciliation", "project_role_catalog", "credentials", "oidc", "saml"},
 	}}
 	if application.TenantID == "" {
 		return identityapplication.BindGlobal(delegate, application.ApplicationKey)
@@ -97,7 +97,7 @@ func validateDiscovery(descriptor identity.Descriptor, expectedIssuer string) er
 	if strings.TrimSpace(descriptor.Issuer) != strings.TrimSpace(expectedIssuer) {
 		return &identity.Error{Class: identity.ErrorClassUnavailable, Code: "identity.issuer_mismatch"}
 	}
-	required := map[string]bool{"authentication": false, "challenge_authentication": false, "action_assurance": false, "token_verification": false, "authorization": false, "principal_resolution": false, "workflow_workload_identity": false, "identity_projection": false, "application_registration": false, "permission_reconciliation": false, "project_role_catalog": false}
+	required := map[string]bool{"authentication": false, "challenge_authentication": false, "session_tenant_authentication": false, "action_assurance": false, "token_verification": false, "authorization": false, "principal_resolution": false, "workflow_workload_identity": false, "identity_projection": false, "application_registration": false, "permission_reconciliation": false, "project_role_catalog": false}
 	for _, capability := range descriptor.Capabilities {
 		if _, exists := required[capability]; exists {
 			required[capability] = true

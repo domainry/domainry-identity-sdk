@@ -15,6 +15,7 @@ type VerifiedToken struct {
 
 	TenantID              TenantID              `json:"tenant_id"`
 	SessionID             SessionID             `json:"sid"`
+	ActiveRole            string                `json:"active_role,omitempty"`
 	AuthorizationRevision AuthorizationRevision `json:"authz_revision"`
 	AuthenticationTime    int64                 `json:"auth_time,omitempty"`
 	AuthenticationMethods []string              `json:"amr,omitempty"`

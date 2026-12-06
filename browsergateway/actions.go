@@ -25,11 +25,13 @@ func browserGatewayRouteSpecs() []browserGatewayRouteSpec {
 		{key: "identity.browser.external_accounts.link_start", capabilityKey: "identity.browser.external_accounts", capabilityLabel: "Browser external accounts", operationKey: "link_start", operationLabel: "Link", label: "Start a verified external-account link", method: http.MethodPost, suffix: "/auth/external-accounts/{provider}/link/start", handlerKey: "external_account_link_start", authorization: principal, risk: actioncontract.RiskHigh},
 		{key: "identity.browser.external_accounts.unbind", capabilityKey: "identity.browser.external_accounts", capabilityLabel: "Browser external accounts", operationKey: "unbind", operationLabel: "Unbind", label: "Unbind the current subject external account", method: http.MethodDelete, suffix: "/auth/external-accounts/{provider}/{accountID}", handlerKey: "external_account_unbind", authorization: principal, risk: actioncontract.RiskHigh},
 		{key: "identity.browser.credentials.totp", capabilityKey: "identity.browser.credentials", capabilityLabel: "Browser credentials", operationKey: "totp", operationLabel: "Manage verifier", label: "Manage the current subject TOTP authenticator", method: http.MethodPost, suffix: "/auth/totp", handlerKey: "totp", authorization: principal, risk: actioncontract.RiskHigh},
-		// Session is self-authenticating: Gateway.Session requires a Bearer token
-		// and resolves it through Identity. An authenticated outer action would
-		// incorrectly force the host application's audience before that resolver
-		// can validate a token issued for another registered application.
+		// Session routes are self-authenticating: reads require a Bearer token and
+		// role switches require both that token and the rotating HttpOnly refresh
+		// credential. An authenticated outer action would incorrectly force the
+		// host application's audience before Identity validates the session.
 		{key: "identity.browser.session.get", capabilityKey: "identity.browser.session", capabilityLabel: "Browser session", operationKey: "get", operationLabel: "Get", label: "Validate the bearer and read the current browser session", method: http.MethodGet, suffix: "/auth/session", handlerKey: "session", authorization: anonymous, risk: actioncontract.RiskLow},
+		{key: "identity.browser.session.switch_role", capabilityKey: "identity.browser.session", capabilityLabel: "Browser session", operationKey: "switch_role", operationLabel: "Switch role", label: "Rotate the current browser session into one assigned role", method: http.MethodPost, suffix: "/auth/session/role", handlerKey: "session_role", authorization: anonymous, risk: actioncontract.RiskMedium},
+		{key: "identity.browser.session.switch_tenant", capabilityKey: "identity.browser.session", capabilityLabel: "Browser session", operationKey: "switch_tenant", operationLabel: "Switch Tenant", label: "Create or rotate a browser session into one active Tenant membership", method: http.MethodPost, suffix: "/auth/session/tenant", handlerKey: "session_tenant", authorization: anonymous, risk: actioncontract.RiskMedium},
 		{key: "identity.browser.authorization_code.authorize", capabilityKey: "identity.browser.authorization_code", capabilityLabel: "Browser authorization code", operationKey: "authorize", operationLabel: "Authorize", label: "Issue an application-scoped browser authorization code", method: http.MethodGet, suffix: "/auth/authorize", handlerKey: "authorize", authorization: anonymous, risk: actioncontract.RiskMedium},
 		{key: "identity.browser.authorization_code.exchange", capabilityKey: "identity.browser.authorization_code", capabilityLabel: "Browser authorization code", operationKey: "exchange", operationLabel: "Exchange", label: "Exchange a browser authorization code", method: http.MethodPost, suffix: "/auth/code/exchange", handlerKey: "code_exchange", authorization: anonymous, risk: actioncontract.RiskMedium},
 		{key: "identity.browser.authentication.login", capabilityKey: "identity.browser.authentication", capabilityLabel: "Browser authentication", operationKey: "login", operationLabel: "Login", label: "Create a browser session with credentials", method: http.MethodPost, suffix: "/auth/login", handlerKey: "login", authorization: anonymous, risk: actioncontract.RiskMedium},
@@ -91,6 +93,10 @@ func (gateway *Gateway) routeHandler(handlerKey string) http.HandlerFunc {
 		return gateway.ManageTOTP
 	case "session":
 		return gateway.Session
+	case "session_role":
+		return gateway.SwitchSessionRole
+	case "session_tenant":
+		return gateway.SwitchSessionTenant
 	case "authorize":
 		return gateway.AuthorizeBrowserApplication
 	case "code_exchange":

@@ -5,19 +5,21 @@ import "context"
 type AuthSession struct {
 	SessionID SessionID `json:"session_id,omitempty"`
 
-	TenantID              string   `json:"tenant_id"`
-	AccessToken           string   `json:"access_token"`
-	RefreshToken          string   `json:"refresh_token,omitempty"`
-	TokenType             string   `json:"token_type"`
-	ExpiresAt             string   `json:"expires_at"`
-	User                  User     `json:"user"`
-	Roles                 []Role   `json:"roles"`
-	DefaultRole           string   `json:"default_role"`
-	Permissions           []string `json:"permissions"`
-	MustChangePassword    bool     `json:"must_change_password"`
-	AuthenticationTime    int64    `json:"auth_time,omitempty"`
-	AuthenticationMethods []string `json:"amr,omitempty"`
-	AssuranceLevel        string   `json:"acr,omitempty"`
+	TenantID              string             `json:"tenant_id"`
+	AccessToken           string             `json:"access_token"`
+	RefreshToken          string             `json:"refresh_token,omitempty"`
+	TokenType             string             `json:"token_type"`
+	ExpiresAt             string             `json:"expires_at"`
+	User                  User               `json:"user"`
+	Roles                 []Role             `json:"roles"`
+	DefaultRole           string             `json:"default_role"`
+	ActiveRole            string             `json:"active_role"`
+	Permissions           []string           `json:"permissions"`
+	MustChangePassword    bool               `json:"must_change_password"`
+	TenantMemberships     []TenantMembership `json:"tenant_memberships,omitempty"`
+	AuthenticationTime    int64              `json:"auth_time,omitempty"`
+	AuthenticationMethods []string           `json:"amr,omitempty"`
+	AssuranceLevel        string             `json:"acr,omitempty"`
 }
 
 type Provider struct {
@@ -65,17 +67,39 @@ const (
 type AuthenticationStatus string
 
 const (
-	AuthenticationStatusAuthenticated     AuthenticationStatus = "authenticated"
-	AuthenticationStatusChallengeRequired AuthenticationStatus = "challenge_required"
+	AuthenticationStatusAuthenticated           AuthenticationStatus = "authenticated"
+	AuthenticationStatusChallengeRequired       AuthenticationStatus = "challenge_required"
+	AuthenticationStatusTenantSelectionRequired AuthenticationStatus = "tenant_selection_required"
 )
+
+// TenantMembership is the authenticated subject's safe, active Tenant
+// candidate. It contains only the facts required to render and validate a
+// Tenant switch; credentials and cross-Tenant permissions are never exposed.
+type TenantMembership struct {
+	TenantID    TenantID `json:"tenant_id"`
+	UserID      string   `json:"user_id"`
+	Label       string   `json:"label"`
+	DefaultRole string   `json:"default_role,omitempty"`
+	RoleKeys    []string `json:"role_keys,omitempty"`
+}
+
+// TenantSelection is issued only after the subject has authenticated. The
+// short-lived credential is consumed once to create a Tenant-bound session.
+// Browser Gateway keeps it in an HttpOnly cookie and omits it from JSON.
+type TenantSelection struct {
+	Credential  string             `json:"credential,omitempty"`
+	Memberships []TenantMembership `json:"memberships"`
+	ExpiresAt   string             `json:"expires_at"`
+}
 
 // AuthenticationOutcome prevents callers from treating a verified first
 // factor as a completed login. Session is populated only after every required
 // factor has completed.
 type AuthenticationOutcome struct {
-	Status    AuthenticationStatus `json:"status"`
-	Session   *AuthSession         `json:"session,omitempty"`
-	Challenge *ProviderChallenge   `json:"challenge,omitempty"`
+	Status          AuthenticationStatus `json:"status"`
+	Session         *AuthSession         `json:"session,omitempty"`
+	Challenge       *ProviderChallenge   `json:"challenge,omitempty"`
+	TenantSelection *TenantSelection     `json:"tenant_selection,omitempty"`
 }
 
 type ProviderQuery struct {
@@ -144,6 +168,39 @@ type CurrentSessionRequest struct {
 	AccessToken string `json:"-"`
 }
 
+// SwitchRoleRequest rotates the current browser session into one assigned
+// role. AccessToken and RefreshToken identify the same live session; neither
+// credential is accepted from browser JSON by Browser Gateway.
+type SwitchRoleRequest struct {
+	TenantID       TenantID       `json:"tenant_id"`
+	ApplicationKey ApplicationKey `json:"application_key"`
+	SessionID      SessionID      `json:"session_id,omitempty"`
+	AccessToken    string         `json:"-"`
+	RefreshToken   string         `json:"-"`
+	RoleKey        string         `json:"role_key"`
+}
+
+// CompleteTenantSelectionRequest consumes a post-authentication, one-time
+// selection credential. It does not accept an existing access or refresh
+// credential because no Tenant-bound session exists yet.
+type CompleteTenantSelectionRequest struct {
+	TenantID            TenantID       `json:"tenant_id"`
+	ApplicationKey      ApplicationKey `json:"application_key"`
+	SelectionCredential string         `json:"selection_credential"`
+	RoleKey             string         `json:"role_key,omitempty"`
+}
+
+// SwitchTenantRequest rotates an existing live session into another active
+// membership owned by the same installation subject. AccessToken and
+// RefreshToken must identify the same current logical session.
+type SwitchTenantRequest struct {
+	TenantID       TenantID       `json:"tenant_id"`
+	ApplicationKey ApplicationKey `json:"application_key"`
+	AccessToken    string         `json:"-"`
+	RefreshToken   string         `json:"-"`
+	RoleKey        string         `json:"role_key,omitempty"`
+}
+
 type ExchangeAuthorizationCodeRequest struct {
 	TenantID       TenantID       `json:"tenant_id"`
 	Code           string         `json:"code"`
@@ -191,8 +248,26 @@ type SessionView struct {
 	User                  User                  `json:"user"`
 	Roles                 []Role                `json:"roles"`
 	DefaultRole           string                `json:"default_role,omitempty"`
+	ActiveRole            string                `json:"active_role,omitempty"`
 	Permissions           []string              `json:"permissions,omitempty"`
 	MustChangePassword    bool                  `json:"must_change_password"`
+	TenantMemberships     []TenantMembership    `json:"tenant_memberships,omitempty"`
+}
+
+// SessionRoleAuthentication is optional so resource-only Identity bindings
+// do not acquire session-mutation authority. A successful switch must rotate
+// the refresh credential and return a newly signed role-bounded access token.
+type SessionRoleAuthentication interface {
+	SwitchSessionRole(context.Context, SwitchRoleRequest) (AuthSession, error)
+}
+
+// SessionTenantAuthentication is optional because a Tenant-bound embedded
+// application may intentionally support only one Tenant. Global browser and
+// SaaS bindings implement it when installation subjects can own more than one
+// active Tenant membership.
+type SessionTenantAuthentication interface {
+	CompleteTenantSelection(context.Context, CompleteTenantSelectionRequest) (AuthSession, error)
+	SwitchSessionTenant(context.Context, SwitchTenantRequest) (AuthSession, error)
 }
 
 // ExternalAccount is the browser-safe projection of one provider identity

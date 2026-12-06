@@ -14,6 +14,16 @@ type browserRequestScope struct {
 	TenantID identity.TenantID `json:"tenant_id,omitempty"`
 }
 
+type browserRoleSwitchRequest struct {
+	TenantID identity.TenantID `json:"tenant_id,omitempty"`
+	RoleKey  string            `json:"role_key"`
+}
+
+type browserTenantSwitchRequest struct {
+	TenantID identity.TenantID `json:"tenant_id"`
+	RoleKey  string            `json:"role_key,omitempty"`
+}
+
 type browserPasswordLoginRequest struct {
 	TenantID identity.TenantID `json:"tenant_id,omitempty"`
 	Login    string            `json:"login"`

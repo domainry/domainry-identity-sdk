@@ -31,7 +31,7 @@ func TestBrowserGatewayRoutesProjectOneFrozenActionManifest(t *testing.T) {
 	if err := registry.Freeze(); err != nil {
 		t.Fatal(err)
 	}
-	if len(definitions) != 20 || len(patterns) != len(definitions) {
+	if len(definitions) != 21 || len(patterns) != len(definitions) {
 		t.Fatalf("definitions=%d patterns=%d", len(definitions), len(patterns))
 	}
 	for index, definition := range definitions {
@@ -54,6 +54,12 @@ type testBinding struct {
 	credentials testCredentials
 	external    *testExternalAccounts
 	ssoRequest  *identity.BrowserAuthorizationRequest
+}
+
+type testChallengeBinding struct{ testBinding }
+
+func (binding testChallengeBinding) ChallengeAuthentication() identity.ChallengeAuthentication {
+	return binding.auth
 }
 
 func (binding testBinding) Descriptor() identity.Descriptor         { return identity.Descriptor{} }
@@ -95,6 +101,7 @@ type testAuthentication struct {
 	providerQuery           identity.ProviderQuery
 	loginRequest            identity.PasswordLoginRequest
 	loginSession            identity.AuthSession
+	loginOutcome            identity.AuthenticationOutcome
 	providerPasswordRequest identity.ProviderPasswordLoginRequest
 	beginRequest            identity.BeginFederatedLoginRequest
 	exchangeRequest         identity.ExchangeAuthorizationCodeRequest
@@ -105,6 +112,13 @@ type testAuthentication struct {
 	logoutError             error
 	currentRequest          identity.CurrentSessionRequest
 	currentSession          identity.SessionView
+	switchRoleRequest       identity.SwitchRoleRequest
+	switchRoleSession       identity.AuthSession
+	switchRoleError         error
+	completeTenantRequest   identity.CompleteTenantSelectionRequest
+	switchTenantRequest     identity.SwitchTenantRequest
+	switchTenantSession     identity.AuthSession
+	switchTenantError       error
 }
 
 func (authentication *testAuthentication) Providers(_ context.Context, request identity.ProviderQuery) ([]identity.Provider, error) {
@@ -117,6 +131,24 @@ func (authentication *testAuthentication) LoginWithPassword(_ context.Context, r
 		return authentication.loginSession, nil
 	}
 	return fakeAuthSession("login-refresh"), nil
+}
+func (authentication *testAuthentication) LoginWithPasswordOutcome(_ context.Context, request identity.PasswordLoginRequest) (identity.AuthenticationOutcome, error) {
+	authentication.loginRequest = request
+	if authentication.loginOutcome.Status != "" {
+		return authentication.loginOutcome, nil
+	}
+	session, err := authentication.LoginWithPassword(context.Background(), request)
+	if err != nil {
+		return identity.AuthenticationOutcome{}, err
+	}
+	return identity.AuthenticationOutcome{Status: identity.AuthenticationStatusAuthenticated, Session: &session}, nil
+}
+func (authentication *testAuthentication) VerifyOTPOutcome(ctx context.Context, request identity.VerifyOTPRequest) (identity.AuthenticationOutcome, error) {
+	session, err := authentication.VerifyOTP(ctx, request)
+	if err != nil {
+		return identity.AuthenticationOutcome{}, err
+	}
+	return identity.AuthenticationOutcome{Status: identity.AuthenticationStatusAuthenticated, Session: &session}, nil
 }
 func (authentication *testAuthentication) LoginWithProviderPassword(_ context.Context, request identity.ProviderPasswordLoginRequest) (identity.AuthSession, error) {
 	authentication.providerPasswordRequest = request
@@ -154,6 +186,42 @@ func (authentication *testAuthentication) CurrentSession(_ context.Context, requ
 		return authentication.currentSession, nil
 	}
 	return identity.SessionView{TenantID: "tenant-primary", SubjectID: "user-1"}, nil
+}
+func (authentication *testAuthentication) SwitchSessionRole(_ context.Context, request identity.SwitchRoleRequest) (identity.AuthSession, error) {
+	authentication.switchRoleRequest = request
+	if authentication.switchRoleError != nil {
+		return identity.AuthSession{}, authentication.switchRoleError
+	}
+	if authentication.switchRoleSession.AccessToken != "" {
+		return authentication.switchRoleSession, nil
+	}
+	session := fakeAuthSession("switched-refresh")
+	session.ActiveRole = request.RoleKey
+	return session, nil
+}
+func (authentication *testAuthentication) CompleteTenantSelection(_ context.Context, request identity.CompleteTenantSelectionRequest) (identity.AuthSession, error) {
+	authentication.completeTenantRequest = request
+	if authentication.switchTenantError != nil {
+		return identity.AuthSession{}, authentication.switchTenantError
+	}
+	if authentication.switchTenantSession.AccessToken != "" {
+		return authentication.switchTenantSession, nil
+	}
+	session := fakeAuthSession("selected-tenant-refresh")
+	session.TenantID = string(request.TenantID)
+	return session, nil
+}
+func (authentication *testAuthentication) SwitchSessionTenant(_ context.Context, request identity.SwitchTenantRequest) (identity.AuthSession, error) {
+	authentication.switchTenantRequest = request
+	if authentication.switchTenantError != nil {
+		return identity.AuthSession{}, authentication.switchTenantError
+	}
+	if authentication.switchTenantSession.AccessToken != "" {
+		return authentication.switchTenantSession, nil
+	}
+	session := fakeAuthSession("switched-tenant-refresh")
+	session.TenantID = string(request.TenantID)
+	return session, nil
 }
 
 type testCredentials struct{}
@@ -436,6 +504,133 @@ func TestGatewaySessionDerivesTenantFromAccessTokenWhenSelectorIsOmitted(t *test
 	mux.ServeHTTP(response, request)
 	if response.Code != http.StatusOK || authentication.currentRequest.AccessToken != "access" {
 		t.Fatalf("status=%d request=%#v body=%s", response.Code, authentication.currentRequest, response.Body.String())
+	}
+}
+
+func TestGatewaySwitchRoleUsesBearerAndHTTPOnlyRefreshCredential(t *testing.T) {
+	authentication := &testAuthentication{}
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/session/role", strings.NewReader(`{"role_key":"engineer"}`))
+	request.Header.Set("Authorization", "Bearer access")
+	request.AddCookie(&http.Cookie{Name: DefaultRefreshCookieName, Value: "cookie-refresh"})
+	response := httptest.NewRecorder()
+	newTestGateway(t, authentication).ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	if authentication.switchRoleRequest.AccessToken != "access" || authentication.switchRoleRequest.RefreshToken != "cookie-refresh" ||
+		authentication.switchRoleRequest.TenantID != "tenant-primary" || authentication.switchRoleRequest.ApplicationKey != "identity-admin" ||
+		authentication.switchRoleRequest.RoleKey != "engineer" {
+		t.Fatalf("switch request=%#v", authentication.switchRoleRequest)
+	}
+	if !strings.Contains(response.Body.String(), `"active_role":"engineer"`) {
+		t.Fatalf("active role missing: %s", response.Body.String())
+	}
+	cookies := response.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Value != "switched-refresh" {
+		t.Fatalf("rotated cookie=%#v", cookies)
+	}
+}
+
+func TestGatewaySwitchRoleDoesNotClearValidSessionForUnavailableRole(t *testing.T) {
+	authentication := &testAuthentication{switchRoleError: &identity.Error{Class: identity.ErrorClassForbidden, Code: "identity.session_role_unavailable"}}
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/session/role", strings.NewReader(`{"role_key":"unassigned"}`))
+	request.Header.Set("Authorization", "Bearer access")
+	request.AddCookie(&http.Cookie{Name: DefaultRefreshCookieName, Value: "cookie-refresh"})
+	response := httptest.NewRecorder()
+	newTestGateway(t, authentication).ServeHTTP(response, request)
+
+	if response.Code != http.StatusForbidden || len(response.Result().Cookies()) != 0 {
+		t.Fatalf("status=%d cookies=%#v body=%s", response.Code, response.Result().Cookies(), response.Body.String())
+	}
+}
+
+func TestGatewaySwitchRoleRejectsRefreshCredentialInJSON(t *testing.T) {
+	authentication := &testAuthentication{}
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/session/role", strings.NewReader(`{"role_key":"engineer","refresh_token":"javascript-secret"}`))
+	request.Header.Set("Authorization", "Bearer access")
+	request.AddCookie(&http.Cookie{Name: DefaultRefreshCookieName, Value: "cookie-refresh"})
+	response := httptest.NewRecorder()
+	newTestGateway(t, authentication).ServeHTTP(response, request)
+
+	if response.Code != http.StatusBadRequest || authentication.switchRoleRequest.RoleKey != "" {
+		t.Fatalf("status=%d request=%#v body=%s", response.Code, authentication.switchRoleRequest, response.Body.String())
+	}
+}
+
+func TestGatewayKeepsTenantSelectionCredentialInHTTPOnlyCookie(t *testing.T) {
+	expiresAt := time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339)
+	authentication := &testAuthentication{loginOutcome: identity.AuthenticationOutcome{
+		Status: identity.AuthenticationStatusTenantSelectionRequired,
+		TenantSelection: &identity.TenantSelection{
+			Credential: "selection-secret", ExpiresAt: expiresAt,
+			Memberships: []identity.TenantMembership{
+				{TenantID: "tenant-a", UserID: "user-a", Label: "Tenant A", RoleKeys: []string{"engineer"}},
+				{TenantID: "tenant-b", UserID: "user-b", Label: "Tenant B", RoleKeys: []string{"admin"}},
+			},
+		},
+	}}
+	gateway, err := New(testChallengeBinding{testBinding: testBinding{auth: authentication}}, Config{
+		ApplicationKey: "identity-admin", AllowGlobalApplication: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	if err := gateway.RegisterRoutes(mux, "/browser"); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/login", strings.NewReader(`{"login":"admin@example.test","password":"secret"}`))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK || strings.Contains(response.Body.String(), "selection-secret") || !strings.Contains(response.Body.String(), `"tenant_id":"tenant-a"`) {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	cookies := response.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != DefaultTenantSelectionCookieName || cookies[0].Value != "selection-secret" || !cookies[0].HttpOnly {
+		t.Fatalf("selection cookies=%#v", cookies)
+	}
+}
+
+func TestGatewayConsumesTenantSelectionIntoTenantBoundSession(t *testing.T) {
+	authentication := &testAuthentication{}
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/session/tenant", strings.NewReader(`{"tenant_id":"tenant-b","role_key":"admin"}`))
+	request.AddCookie(&http.Cookie{Name: DefaultTenantSelectionCookieName, Value: "selection-secret"})
+	response := httptest.NewRecorder()
+	newTestGateway(t, authentication).ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK || authentication.completeTenantRequest.TenantID != "tenant-b" ||
+		authentication.completeTenantRequest.ApplicationKey != "identity-admin" || authentication.completeTenantRequest.SelectionCredential != "selection-secret" ||
+		authentication.completeTenantRequest.RoleKey != "admin" {
+		t.Fatalf("status=%d request=%#v body=%s", response.Code, authentication.completeTenantRequest, response.Body.String())
+	}
+	var clearedSelection, rotatedRefresh bool
+	for _, cookie := range response.Result().Cookies() {
+		if cookie.Name == DefaultTenantSelectionCookieName && cookie.MaxAge < 0 {
+			clearedSelection = true
+		}
+		if cookie.Name == DefaultRefreshCookieName && cookie.Value == "selected-tenant-refresh" {
+			rotatedRefresh = true
+		}
+	}
+	if !clearedSelection || !rotatedRefresh {
+		t.Fatalf("cookies=%#v", response.Result().Cookies())
+	}
+}
+
+func TestGatewaySwitchTenantRequiresMatchingBearerAndRefreshCredential(t *testing.T) {
+	authentication := &testAuthentication{}
+	request := httptest.NewRequest(http.MethodPost, "/browser/auth/session/tenant", strings.NewReader(`{"tenant_id":"tenant-b"}`))
+	request.Header.Set("Authorization", "Bearer access")
+	request.AddCookie(&http.Cookie{Name: DefaultRefreshCookieName, Value: "cookie-refresh"})
+	response := httptest.NewRecorder()
+	newTestGateway(t, authentication).ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK || authentication.switchTenantRequest.TenantID != "tenant-b" ||
+		authentication.switchTenantRequest.AccessToken != "access" || authentication.switchTenantRequest.RefreshToken != "cookie-refresh" ||
+		authentication.switchTenantRequest.ApplicationKey != "identity-admin" {
+		t.Fatalf("status=%d request=%#v body=%s", response.Code, authentication.switchTenantRequest, response.Body.String())
 	}
 }
 

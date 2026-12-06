@@ -219,6 +219,25 @@ func (value *binding) verifyAuthenticationOutcome(ctx context.Context, outcome i
 			return scopeError(identity.ErrorClassUnavailable, "identity.authentication_response_invalid")
 		}
 		return nil
+	case identity.AuthenticationStatusTenantSelectionRequired:
+		selection := outcome.TenantSelection
+		if selection == nil || strings.TrimSpace(selection.Credential) == "" || strings.TrimSpace(selection.ExpiresAt) == "" || len(selection.Memberships) == 0 {
+			return scopeError(identity.ErrorClassUnavailable, "identity.authentication_response_invalid")
+		}
+		seen := map[identity.TenantID]struct{}{}
+		for _, membership := range selection.Memberships {
+			if !membership.TenantID.Valid() || strings.TrimSpace(membership.UserID) == "" {
+				return scopeError(identity.ErrorClassUnavailable, "identity.authentication_response_invalid")
+			}
+			if expected != "" && membership.TenantID != expected {
+				return scopeError(identity.ErrorClassUnavailable, "identity.authentication_response_invalid")
+			}
+			if _, duplicate := seen[membership.TenantID]; duplicate {
+				return scopeError(identity.ErrorClassUnavailable, "identity.authentication_response_invalid")
+			}
+			seen[membership.TenantID] = struct{}{}
+		}
+		return nil
 	default:
 		return scopeError(identity.ErrorClassUnavailable, "identity.authentication_response_invalid")
 	}

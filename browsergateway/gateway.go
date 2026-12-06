@@ -15,7 +15,10 @@ import (
 	identity "github.com/domainry/domainry-identity-sdk"
 )
 
-const DefaultRefreshCookieName = "domainry_identity_refresh"
+const (
+	DefaultRefreshCookieName         = "domainry_identity_refresh"
+	DefaultTenantSelectionCookieName = "domainry_identity_tenant_selection"
+)
 
 type CookieConfig struct {
 	Name     string
@@ -28,14 +31,14 @@ type CookieConfig struct {
 
 type Config struct {
 	// AllowGlobalApplication lets a SaaS browser application omit a Tenant.
-	// Password login is then resolved by Identity's globally unique login name,
-	// while refresh/logout resolve the Tenant from the opaque credential.
+	// Identity then authenticates an installation subject and either creates the
+	// only active membership session or returns a one-time Tenant selection.
 	AllowGlobalApplication bool
 	// RequireExplicitTenant disables the single-tenant fallback for trusted host catalogs.
 	RequireExplicitTenant bool
-	// ResolvePasswordLoginTenant resolves an omitted login scope without
-	// exposing a Tenant selector in the browser. Implementations must return
-	// at most one active Tenant for a globally unique login name.
+	// ResolvePasswordLoginTenant is the trusted single-membership host path. A
+	// global multi-membership application leaves it nil so Identity can return
+	// an authenticated Tenant selection rather than guessing one Tenant.
 	ResolvePasswordLoginTenant func(context.Context, string) (identity.TenantID, bool, error)
 	// ResolveRefreshSessionTenant resolves an omitted browser session scope
 	// from the opaque HttpOnly refresh credential. Implementations must fail
@@ -44,6 +47,7 @@ type Config struct {
 	ApplicationKey              identity.ApplicationKey
 	DefaultTenantID             identity.TenantID
 	Cookie                      CookieConfig
+	TenantSelectionCookie       CookieConfig
 	MaxRequestBodySize          int64
 }
 
@@ -74,6 +78,22 @@ func New(binding identity.Binding, config Config) (*Gateway, error) {
 	if config.Cookie.MaxAge <= 0 {
 		config.Cookie.MaxAge = 30 * 24 * time.Hour
 	}
+	if strings.TrimSpace(config.TenantSelectionCookie.Name) == "" {
+		config.TenantSelectionCookie.Name = DefaultTenantSelectionCookieName
+	}
+	if strings.TrimSpace(config.TenantSelectionCookie.Path) == "" {
+		config.TenantSelectionCookie.Path = config.Cookie.Path
+	}
+	if config.TenantSelectionCookie.SameSite <= http.SameSiteDefaultMode {
+		config.TenantSelectionCookie.SameSite = config.Cookie.SameSite
+	}
+	if config.TenantSelectionCookie.MaxAge <= 0 {
+		config.TenantSelectionCookie.MaxAge = 10 * time.Minute
+	}
+	if config.TenantSelectionCookie.Domain == "" {
+		config.TenantSelectionCookie.Domain = config.Cookie.Domain
+	}
+	config.TenantSelectionCookie.Secure = config.Cookie.Secure
 	if config.MaxRequestBodySize <= 0 {
 		config.MaxRequestBodySize = 1 << 20
 	}

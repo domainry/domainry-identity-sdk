@@ -12,6 +12,10 @@ management CRUD, Plane types, or service-side domain implementation.
   rejects cross-tenant or cross-audience reuse in both deployment modes.
 - `identity`: shared identity identifiers, users, roles, and SDK errors.
 - `authentication`: login, SSO, OTP, session, token, and credential contracts.
+  Installation subjects with multiple active Tenant memberships complete
+  authentication through a one-time Tenant-selection context; role and Tenant
+  switches both rotate into a new logical session rather than mutating client
+  presentation state.
 - `authorization`: Principal, AccessBundle, policy, and catalog contracts.
 - `authorization/principal`: bounded token/session/AccessBundle resolution and
   a pluggable authorization cache with a five-minute absolute local default.

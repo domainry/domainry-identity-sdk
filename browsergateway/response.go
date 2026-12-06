@@ -12,25 +12,29 @@ import (
 // Browser response types omit refresh credentials; both browser and service
 // authentication contracts use Tenant as their sole isolation boundary.
 type browserAuthenticationOutcome struct {
-	Status    identity.AuthenticationStatus `json:"status"`
-	TenantID  identity.TenantID             `json:"tenant_id,omitempty"`
-	Challenge *identity.ProviderChallenge   `json:"challenge,omitempty"`
+	Status            identity.AuthenticationStatus `json:"status"`
+	TenantID          identity.TenantID             `json:"tenant_id,omitempty"`
+	Challenge         *identity.ProviderChallenge   `json:"challenge,omitempty"`
+	TenantMemberships []identity.TenantMembership   `json:"tenant_memberships,omitempty"`
+	ExpiresAt         string                        `json:"expires_at,omitempty"`
 }
 
 type browserSession struct {
-	SessionID             identity.SessionID `json:"session_id,omitempty"`
-	TenantID              string             `json:"tenant_id"`
-	AccessToken           string             `json:"access_token"`
-	TokenType             string             `json:"token_type"`
-	ExpiresAt             string             `json:"expires_at"`
-	User                  identity.User      `json:"user"`
-	Roles                 []identity.Role    `json:"roles"`
-	DefaultRole           string             `json:"default_role"`
-	Permissions           []string           `json:"permissions"`
-	MustChangePassword    bool               `json:"must_change_password"`
-	AuthenticationTime    int64              `json:"auth_time,omitempty"`
-	AuthenticationMethods []string           `json:"amr,omitempty"`
-	AssuranceLevel        string             `json:"acr,omitempty"`
+	SessionID             identity.SessionID          `json:"session_id,omitempty"`
+	TenantID              string                      `json:"tenant_id"`
+	AccessToken           string                      `json:"access_token"`
+	TokenType             string                      `json:"token_type"`
+	ExpiresAt             string                      `json:"expires_at"`
+	User                  identity.User               `json:"user"`
+	Roles                 []identity.Role             `json:"roles"`
+	DefaultRole           string                      `json:"default_role"`
+	ActiveRole            string                      `json:"active_role"`
+	Permissions           []string                    `json:"permissions"`
+	MustChangePassword    bool                        `json:"must_change_password"`
+	TenantMemberships     []identity.TenantMembership `json:"tenant_memberships,omitempty"`
+	AuthenticationTime    int64                       `json:"auth_time,omitempty"`
+	AuthenticationMethods []string                    `json:"amr,omitempty"`
+	AssuranceLevel        string                      `json:"acr,omitempty"`
 }
 
 type browserSessionView struct {
@@ -41,8 +45,10 @@ type browserSessionView struct {
 	User                  identity.User                  `json:"user"`
 	Roles                 []identity.Role                `json:"roles"`
 	DefaultRole           string                         `json:"default_role,omitempty"`
+	ActiveRole            string                         `json:"active_role,omitempty"`
 	Permissions           []string                       `json:"permissions,omitempty"`
 	MustChangePassword    bool                           `json:"must_change_password"`
+	TenantMemberships     []identity.TenantMembership    `json:"tenant_memberships,omitempty"`
 }
 
 func newBrowserSession(session identity.AuthSession) browserSession {
@@ -55,8 +61,10 @@ func newBrowserSession(session identity.AuthSession) browserSession {
 		User:                  session.User,
 		Roles:                 session.Roles,
 		DefaultRole:           session.DefaultRole,
+		ActiveRole:            session.ActiveRole,
 		Permissions:           session.Permissions,
 		MustChangePassword:    session.MustChangePassword,
+		TenantMemberships:     session.TenantMemberships,
 		AuthenticationTime:    session.AuthenticationTime,
 		AuthenticationMethods: session.AuthenticationMethods,
 		AssuranceLevel:        session.AssuranceLevel,
@@ -72,8 +80,10 @@ func newBrowserSessionView(session identity.SessionView) browserSessionView {
 		User:                  session.User,
 		Roles:                 session.Roles,
 		DefaultRole:           session.DefaultRole,
+		ActiveRole:            session.ActiveRole,
 		Permissions:           session.Permissions,
 		MustChangePassword:    session.MustChangePassword,
+		TenantMemberships:     session.TenantMemberships,
 	}
 }
 

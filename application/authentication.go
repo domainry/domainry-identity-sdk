@@ -175,3 +175,69 @@ func (value authentication) CurrentSession(ctx context.Context, request identity
 	}
 	return session, nil
 }
+
+func (value authentication) SwitchSessionRole(ctx context.Context, request identity.SwitchRoleRequest) (identity.AuthSession, error) {
+	tenantID, err := value.binding.tenant(ctx, request.TenantID)
+	if err != nil {
+		return identity.AuthSession{}, err
+	}
+	applicationKey, err := value.binding.applicationKey(request.ApplicationKey)
+	if err != nil {
+		return identity.AuthSession{}, err
+	}
+	delegate, ok := value.binding.delegate.Authentication().(identity.SessionRoleAuthentication)
+	if !ok {
+		return identity.AuthSession{}, scopeError(identity.ErrorClassUnavailable, "identity.session_role_switch_unavailable")
+	}
+	request.TenantID, request.ApplicationKey = tenantID, applicationKey
+	session, err := delegate.SwitchSessionRole(ctx, request)
+	if err == nil {
+		err = value.binding.verifySession(ctx, session, tenantID)
+	}
+	return session, err
+}
+
+func (value authentication) CompleteTenantSelection(ctx context.Context, request identity.CompleteTenantSelectionRequest) (identity.AuthSession, error) {
+	tenantID, err := value.binding.tenant(ctx, request.TenantID)
+	if err != nil {
+		return identity.AuthSession{}, err
+	}
+	applicationKey, err := value.binding.applicationKey(request.ApplicationKey)
+	if err != nil {
+		return identity.AuthSession{}, err
+	}
+	delegate, ok := value.binding.delegate.Authentication().(identity.SessionTenantAuthentication)
+	if !ok {
+		return identity.AuthSession{}, scopeError(identity.ErrorClassUnavailable, "identity.session_tenant_switch_unavailable")
+	}
+	request.TenantID, request.ApplicationKey = tenantID, applicationKey
+	session, err := delegate.CompleteTenantSelection(ctx, request)
+	if err == nil {
+		err = value.binding.verifySession(ctx, session, tenantID)
+	}
+	return session, err
+}
+
+func (value authentication) SwitchSessionTenant(ctx context.Context, request identity.SwitchTenantRequest) (identity.AuthSession, error) {
+	tenantID, err := value.binding.tenant(ctx, request.TenantID)
+	if err != nil {
+		return identity.AuthSession{}, err
+	}
+	applicationKey, err := value.binding.applicationKey(request.ApplicationKey)
+	if err != nil {
+		return identity.AuthSession{}, err
+	}
+	delegate, ok := value.binding.delegate.Authentication().(identity.SessionTenantAuthentication)
+	if !ok {
+		return identity.AuthSession{}, scopeError(identity.ErrorClassUnavailable, "identity.session_tenant_switch_unavailable")
+	}
+	request.TenantID, request.ApplicationKey = tenantID, applicationKey
+	session, err := delegate.SwitchSessionTenant(ctx, request)
+	if err == nil {
+		err = value.binding.verifySession(ctx, session, tenantID)
+	}
+	return session, err
+}
+
+var _ identity.SessionTenantAuthentication = authentication{}
+var _ identity.SessionRoleAuthentication = authentication{}

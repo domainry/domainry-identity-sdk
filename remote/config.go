@@ -30,6 +30,10 @@ type Config struct {
 	// separate from ServiceAccessToken so resource services do not acquire an
 	// authorization-server capability by configuring unrelated service APIs.
 	BrowserApplicationCredential string
+	// BrowserApplicationCredentialFile is the preferred production source for
+	// the exact application credential. The file is read once during client
+	// construction and must not be a symlink or be accessible to other users.
+	BrowserApplicationCredentialFile string
 	// ApplicationServiceVerifierAccessToken authenticates this application
 	// when it verifies an incoming application-service token. Global SaaS
 	// applications can use their global service credential here without

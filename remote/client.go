@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -38,6 +39,10 @@ type client struct {
 
 func newClient(config Config) (*client, error) {
 	config = normalizedConfig(config)
+	browserCredential, err := resolveBrowserApplicationCredential(config)
+	if err != nil {
+		return nil, err
+	}
 	baseURLValue := strings.TrimSpace(config.Endpoint)
 	baseURL, err := url.Parse(baseURLValue)
 	if err != nil {
@@ -61,11 +66,40 @@ func newClient(config Config) (*client, error) {
 	return &client{
 		baseURL: baseURL, tenantID: strings.TrimSpace(config.TenantID), applicationKey: strings.TrimSpace(config.Audience),
 		httpClient: telemetry.InstrumentHTTPClient(httpClient, "github.com/domainry/domainry-identity-sdk/remote"), userAgent: userAgent,
-		serviceAccessToken: strings.TrimSpace(config.ServiceAccessToken), browserApplicationCredential: strings.TrimSpace(config.BrowserApplicationCredential),
+		serviceAccessToken: strings.TrimSpace(config.ServiceAccessToken), browserApplicationCredential: browserCredential,
 		applicationServiceVerifierAccessToken: strings.TrimSpace(config.ApplicationServiceVerifierAccessToken),
 		requestTimeout:                        config.RequestTimeout, retry: config.Retry,
 		breaker: newAvailabilityCircuitBreaker(config.CircuitBreaker, config.Clock),
 	}, nil
+}
+
+func resolveBrowserApplicationCredential(config Config) (string, error) {
+	direct := strings.TrimSpace(config.BrowserApplicationCredential)
+	path := strings.TrimSpace(config.BrowserApplicationCredentialFile)
+	if direct != "" && path != "" {
+		return "", errors.New("Identity browser application credential has multiple sources")
+	}
+	if path == "" {
+		return direct, nil
+	}
+	metadata, err := os.Lstat(path)
+	if err != nil || metadata.Mode()&os.ModeSymlink != 0 || !metadata.Mode().IsRegular() || metadata.Mode().Perm()&0o007 != 0 || metadata.Mode().Perm()&0o022 != 0 {
+		return "", errors.New("Identity browser application credential file is invalid")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return "", errors.New("open Identity browser application credential file")
+	}
+	defer file.Close()
+	opened, err := file.Stat()
+	if err != nil || !os.SameFile(metadata, opened) {
+		return "", errors.New("Identity browser application credential file changed while opening")
+	}
+	value, err := io.ReadAll(io.LimitReader(file, 4097))
+	if err != nil || len(value) > 4096 || strings.TrimSpace(string(value)) == "" {
+		return "", errors.New("Identity browser application credential file content is invalid")
+	}
+	return strings.TrimSpace(string(value)), nil
 }
 
 func (c *client) resolveApplication(value string) (string, error) {

@@ -17,10 +17,11 @@ func TestRemoteFactoryConfigurationComesFromCompositionEnvironment(t *testing.T)
 	t.Setenv("IDENTITY_ISSUER", " https://issuer.example.test ")
 	t.Setenv("IDENTITY_AUDIENCE", " runtime-app ")
 	t.Setenv("IDENTITY_SERVICE_ACCESS_TOKEN", " service-token ")
+	t.Setenv("IDENTITY_BROWSER_APPLICATION_CREDENTIAL", " browser-credential ")
 	t.Setenv("IDENTITY_USER_AGENT", " domainry-runtime/test ")
 	config := ConfigFromEnvironment()
 	if config.Endpoint != "https://identity.example.test" || config.TenantID != "tenant-a" || config.Issuer != "https://issuer.example.test" ||
-		config.Audience != "runtime-app" || config.ServiceAccessToken != "service-token" || config.UserAgent != "domainry-runtime/test" {
+		config.Audience != "runtime-app" || config.ServiceAccessToken != "service-token" || config.BrowserApplicationCredential != "browser-credential" || config.UserAgent != "domainry-runtime/test" {
 		t.Fatalf("environment configuration = %#v", config)
 	}
 }

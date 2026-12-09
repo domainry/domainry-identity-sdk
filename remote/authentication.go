@@ -19,7 +19,7 @@ func (adapter authentication) Providers(ctx context.Context, query identity.Prov
 	var providers []identity.Provider
 	endpoint, credential := "/auth/providers", ""
 	if adapter.client.tenantID == "" {
-		endpoint, credential = "/identity/browser/providers", adapter.client.serviceAccessToken
+		endpoint, credential = "/identity/browser/providers", adapter.client.browserApplicationCredential
 	}
 	if err := adapter.client.doJSON(ctx, http.MethodGet, endpoint, credential, nil, &providers); err != nil {
 		return nil, err
@@ -48,7 +48,7 @@ func (adapter authentication) LoginWithPasswordOutcome(ctx context.Context, requ
 	var raw json.RawMessage
 	endpoint, credential := "/auth/login", ""
 	if adapter.client.tenantID == "" {
-		endpoint, credential = "/identity/browser/login", adapter.client.serviceAccessToken
+		endpoint, credential = "/identity/browser/login", adapter.client.browserApplicationCredential
 	}
 	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, request, &raw); err != nil {
 		return identity.AuthenticationOutcome{}, err
@@ -177,7 +177,7 @@ func (adapter authentication) RefreshSession(ctx context.Context, request identi
 	var session identity.AuthSession
 	endpoint, credential := "/auth/refresh", ""
 	if adapter.client.tenantID == "" {
-		endpoint, credential = "/identity/browser/refresh", adapter.client.serviceAccessToken
+		endpoint, credential = "/identity/browser/refresh", adapter.client.browserApplicationCredential
 	}
 	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, payload, &session); err != nil {
 		return identity.AuthSession{}, err
@@ -196,7 +196,7 @@ func (adapter authentication) LogoutSession(ctx context.Context, request identit
 	}
 	endpoint, credential := "/auth/logout", ""
 	if adapter.client.tenantID == "" {
-		endpoint, credential = "/identity/browser/logout", adapter.client.serviceAccessToken
+		endpoint, credential = "/identity/browser/logout", adapter.client.browserApplicationCredential
 	}
 	return adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, map[string]string{"tenant_id": string(request.TenantID), "application_key": applicationKey, "refresh_token": strings.TrimSpace(request.RefreshToken)}, nil)
 }

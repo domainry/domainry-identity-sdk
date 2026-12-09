@@ -89,6 +89,16 @@ func (c *client) resolveTenant(value string) string {
 	return c.tenantID
 }
 
+func (c *client) catalogCredential() string {
+	if c != nil && c.tenantID == "" && c.browserApplicationCredential != "" {
+		return c.browserApplicationCredential
+	}
+	if c == nil {
+		return ""
+	}
+	return c.serviceAccessToken
+}
+
 func (c *client) now() time.Time {
 	if c != nil && c.breaker != nil && c.breaker.clock != nil {
 		return c.breaker.clock.Now().UTC()

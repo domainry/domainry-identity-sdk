@@ -14,7 +14,7 @@ func (adapter applicationRegistry) Register(ctx context.Context, request identit
 		return identity.ApplicationRegistrationReceipt{}, err
 	}
 	var receipt identity.ApplicationRegistrationReceipt
-	err := adapter.client.doJSON(ctx, http.MethodPut, "/identity/applications/current", adapter.client.serviceAccessToken, request, &receipt)
+	err := adapter.client.doJSON(ctx, http.MethodPut, "/identity/applications/current", adapter.client.catalogCredential(), request, &receipt)
 	return receipt, err
 }
 
@@ -25,7 +25,7 @@ func (adapter permissionRegistry) Reconcile(ctx context.Context, request identit
 		return identity.PermissionReconcileReceipt{}, err
 	}
 	var receipt identity.PermissionReconcileReceipt
-	err := adapter.client.doJSON(ctx, http.MethodPut, "/identity/permissions/reconcile", adapter.client.serviceAccessToken, request, &receipt)
+	err := adapter.client.doJSON(ctx, http.MethodPut, "/identity/permissions/reconcile", adapter.client.catalogCredential(), request, &receipt)
 	return receipt, err
 }
 
@@ -34,7 +34,7 @@ func (adapter *binding) PublishProjectRoles(ctx context.Context, request identit
 		return identity.ProjectRoleCatalogReceipt{}, err
 	}
 	var receipt identity.ProjectRoleCatalogReceipt
-	err := adapter.client.doJSON(ctx, http.MethodPut, "/identity/project-roles/reconcile", adapter.client.serviceAccessToken, request, &receipt)
+	err := adapter.client.doJSON(ctx, http.MethodPut, "/identity/project-roles/reconcile", adapter.client.catalogCredential(), request, &receipt)
 	return receipt, err
 }
 
@@ -43,6 +43,6 @@ func (adapter permissionRegistry) CurrentSourceSnapshot(ctx context.Context, req
 		return identity.PermissionSourceSnapshot{}, err
 	}
 	var snapshot identity.PermissionSourceSnapshot
-	err := adapter.client.doJSON(ctx, http.MethodPost, "/identity/permissions/source-snapshot", adapter.client.serviceAccessToken, request, &snapshot)
+	err := adapter.client.doJSON(ctx, http.MethodPost, "/identity/permissions/source-snapshot", adapter.client.catalogCredential(), request, &snapshot)
 	return snapshot, err
 }

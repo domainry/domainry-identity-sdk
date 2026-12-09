@@ -29,6 +29,7 @@ type client struct {
 	httpClient                            *http.Client
 	userAgent                             string
 	serviceAccessToken                    string
+	browserApplicationCredential          string
 	applicationServiceVerifierAccessToken string
 	requestTimeout                        time.Duration
 	retry                                 RetryPolicy
@@ -60,8 +61,9 @@ func newClient(config Config) (*client, error) {
 	return &client{
 		baseURL: baseURL, tenantID: strings.TrimSpace(config.TenantID), applicationKey: strings.TrimSpace(config.Audience),
 		httpClient: telemetry.InstrumentHTTPClient(httpClient, "github.com/domainry/domainry-identity-sdk/remote"), userAgent: userAgent,
-		serviceAccessToken: strings.TrimSpace(config.ServiceAccessToken), applicationServiceVerifierAccessToken: strings.TrimSpace(config.ApplicationServiceVerifierAccessToken),
-		requestTimeout: config.RequestTimeout, retry: config.Retry,
+		serviceAccessToken: strings.TrimSpace(config.ServiceAccessToken), browserApplicationCredential: strings.TrimSpace(config.BrowserApplicationCredential),
+		applicationServiceVerifierAccessToken: strings.TrimSpace(config.ApplicationServiceVerifierAccessToken),
+		requestTimeout:                        config.RequestTimeout, retry: config.Retry,
 		breaker: newAvailabilityCircuitBreaker(config.CircuitBreaker, config.Clock),
 	}, nil
 }

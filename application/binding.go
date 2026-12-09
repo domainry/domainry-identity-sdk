@@ -61,11 +61,23 @@ func bind(delegate identity.Binding, application identity.ApplicationRef, resolv
 }
 
 func wrapBinding(scoped *binding) identity.Binding {
+	_, browserSSO := scoped.delegate.(identity.BrowserSingleSignOn)
 	if services, ok := scoped.delegate.(identity.ApplicationServiceBinding); ok && services.ApplicationServices() != nil {
-		return &applicationServiceBinding{Binding: scoped, binding: scoped}
+		serviceBinding := &applicationServiceBinding{Binding: scoped, binding: scoped}
+		if browserSSO {
+			return &applicationServiceBrowserSingleSignOnBinding{applicationServiceBinding: serviceBinding}
+		}
+		return serviceBinding
 	}
 	if verifier, ok := scoped.delegate.(identity.ApplicationServiceVerificationBinding); ok && verifier.ApplicationServiceVerifier() != nil {
-		return &applicationServiceVerificationBinding{Binding: scoped, binding: scoped}
+		verificationBinding := &applicationServiceVerificationBinding{Binding: scoped, binding: scoped}
+		if browserSSO {
+			return &applicationServiceVerificationBrowserSingleSignOnBinding{applicationServiceVerificationBinding: verificationBinding}
+		}
+		return verificationBinding
+	}
+	if browserSSO {
+		return &browserSingleSignOnBinding{Binding: scoped, binding: scoped}
 	}
 	return scoped
 }
@@ -243,6 +255,24 @@ func (value *binding) verifyAuthenticationOutcome(ctx context.Context, outcome i
 	}
 }
 
+func (value *binding) authorizeBrowserApplication(ctx context.Context, request identity.BrowserAuthorizationRequest) (identity.BrowserAuthorizationResult, error) {
+	if request.SourceApplicationKey != value.application.ApplicationKey || !request.TargetApplicationKey.Valid() || strings.TrimSpace(request.RefreshToken) == "" || strings.TrimSpace(request.ReturnURL) == "" || strings.TrimSpace(request.State) == "" || strings.TrimSpace(request.CodeChallenge) == "" || request.CodeChallengeMethod != "S256" {
+		return identity.BrowserAuthorizationResult{}, scopeError(identity.ErrorClassBadRequest, "auth.authorization_code_request_invalid")
+	}
+	authority, ok := value.delegate.(identity.BrowserSingleSignOn)
+	if !ok {
+		return identity.BrowserAuthorizationResult{}, scopeError(identity.ErrorClassUnavailable, "identity.browser_sso_unavailable")
+	}
+	result, err := authority.AuthorizeBrowserApplication(ctx, request)
+	if err != nil {
+		return identity.BrowserAuthorizationResult{}, err
+	}
+	if strings.TrimSpace(result.AuthorizationCode) == "" || result.ReturnURL != request.ReturnURL || result.State != request.State {
+		return identity.BrowserAuthorizationResult{}, scopeError(identity.ErrorClassUnavailable, "identity.browser_sso_response_invalid")
+	}
+	return result, nil
+}
+
 func scopeError(class identity.ErrorClass, code string) error {
 	return &identity.Error{Class: class, Code: code}
 }
@@ -282,6 +312,31 @@ type applicationServiceVerificationBinding struct {
 	binding *binding
 }
 
+type browserSingleSignOnBinding struct {
+	identity.Binding
+	binding *binding
+}
+
+func (value *browserSingleSignOnBinding) AuthorizeBrowserApplication(ctx context.Context, request identity.BrowserAuthorizationRequest) (identity.BrowserAuthorizationResult, error) {
+	return value.binding.authorizeBrowserApplication(ctx, request)
+}
+
+type applicationServiceBrowserSingleSignOnBinding struct {
+	*applicationServiceBinding
+}
+
+func (value *applicationServiceBrowserSingleSignOnBinding) AuthorizeBrowserApplication(ctx context.Context, request identity.BrowserAuthorizationRequest) (identity.BrowserAuthorizationResult, error) {
+	return value.binding.authorizeBrowserApplication(ctx, request)
+}
+
+type applicationServiceVerificationBrowserSingleSignOnBinding struct {
+	*applicationServiceVerificationBinding
+}
+
+func (value *applicationServiceVerificationBrowserSingleSignOnBinding) AuthorizeBrowserApplication(ctx context.Context, request identity.BrowserAuthorizationRequest) (identity.BrowserAuthorizationResult, error) {
+	return value.binding.authorizeBrowserApplication(ctx, request)
+}
+
 func (value *applicationServiceVerificationBinding) ApplicationServiceVerifier() identity.ApplicationServiceTokenVerifier {
 	return applicationServiceVerifier{binding: value.binding}
 }
@@ -306,6 +361,15 @@ var _ identity.ApplicationServiceBinding = (*applicationServiceBinding)(nil)
 var _ identity.ApplicationServiceVerificationBinding = (*applicationServiceBinding)(nil)
 var _ identity.Binding = (*applicationServiceVerificationBinding)(nil)
 var _ identity.ApplicationServiceVerificationBinding = (*applicationServiceVerificationBinding)(nil)
+var _ identity.Binding = (*browserSingleSignOnBinding)(nil)
+var _ identity.BrowserSingleSignOn = (*browserSingleSignOnBinding)(nil)
+var _ identity.Binding = (*applicationServiceBrowserSingleSignOnBinding)(nil)
+var _ identity.ApplicationServiceBinding = (*applicationServiceBrowserSingleSignOnBinding)(nil)
+var _ identity.ApplicationServiceVerificationBinding = (*applicationServiceBrowserSingleSignOnBinding)(nil)
+var _ identity.BrowserSingleSignOn = (*applicationServiceBrowserSingleSignOnBinding)(nil)
+var _ identity.Binding = (*applicationServiceVerificationBrowserSingleSignOnBinding)(nil)
+var _ identity.ApplicationServiceVerificationBinding = (*applicationServiceVerificationBrowserSingleSignOnBinding)(nil)
+var _ identity.BrowserSingleSignOn = (*applicationServiceVerificationBrowserSingleSignOnBinding)(nil)
 var _ identity.WorkflowWorkloadIdentityBinding = (*applicationServiceBinding)(nil)
 var _ identity.WorkflowWorkloadIdentityBinding = (*applicationServiceVerificationBinding)(nil)
 var _ identity.GlobalApplicationBinding = (*applicationServiceBinding)(nil)

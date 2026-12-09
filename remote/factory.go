@@ -63,10 +63,14 @@ func (factory *Factory) Open(ctx context.Context, application identity.Applicati
 		AuthorizationVersion: identity.CurrentAuthorizationContractVersion, Mode: identity.DeploymentModeSaaS, Issuer: issuer, Audience: audience,
 		Capabilities: []string{"authentication", "challenge_authentication", "session_tenant_authentication", "action_assurance", "token_verification", "authorization", "principal_resolution", "workflow_workload_identity", "identity_projection", "application_registration", "permission_reconciliation", "project_role_catalog", "credentials", "oidc", "saml"},
 	}}
-	if application.TenantID == "" {
-		return identityapplication.BindGlobal(delegate, application.ApplicationKey)
+	var applicationBinding identity.Binding = delegate
+	if client.browserApplicationCredential != "" {
+		applicationBinding = &browserSingleSignOnBinding{binding: delegate}
 	}
-	return identityapplication.Bind(delegate, application)
+	if application.TenantID == "" {
+		return identityapplication.BindGlobal(applicationBinding, application.ApplicationKey)
+	}
+	return identityapplication.Bind(applicationBinding, application)
 }
 
 func remoteApplication(config Config, application identity.ApplicationRef) (Config, identity.ApplicationRef, error) {

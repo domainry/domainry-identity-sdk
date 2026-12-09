@@ -25,6 +25,11 @@ type Config struct {
 	Issuer             string
 	Audience           string
 	ServiceAccessToken string
+	// BrowserApplicationCredential authenticates server-side browser SSO
+	// requests for exactly this registered application. It is deliberately
+	// separate from ServiceAccessToken so resource services do not acquire an
+	// authorization-server capability by configuring unrelated service APIs.
+	BrowserApplicationCredential string
 	// ApplicationServiceVerifierAccessToken authenticates this application
 	// when it verifies an incoming application-service token. Global SaaS
 	// applications can use their global service credential here without

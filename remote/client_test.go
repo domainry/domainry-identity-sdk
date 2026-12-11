@@ -99,7 +99,7 @@ func TestPasswordAndProviderFlows(t *testing.T) {
 			if request.TenantID != "tenant-a" || request.ApplicationKey != "runtime-app" || request.Login != "admin@example.com" || request.Password != "password" {
 				t.Fatalf("login request = %#v", request)
 			}
-			_, _ = w.Write([]byte(`{"tenant_id":"tenant-a","access_token":"access-1","refresh_token":"refresh-1","token_type":"Bearer","user":{"user_id":"user-1"}}`))
+			_, _ = w.Write([]byte(`{"status":"authenticated","session":{"tenant_id":"tenant-a","access_token":"access-1","refresh_token":"refresh-1","token_type":"Bearer","user":{"user_id":"user-1"}}}`))
 		case "/auth/refresh":
 			_, _ = w.Write([]byte(`{"tenant_id":"tenant-a","access_token":"access-2","refresh_token":"refresh-2","token_type":"Bearer","user":{"user_id":"user-1"}}`))
 		case "/auth/logout":
@@ -114,7 +114,7 @@ func TestPasswordAndProviderFlows(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"provider":"oidc","state":"state-1","nonce":"nonce-1","auth_url":"https://login.example/authorize","expires_at":"2026-01-01T00:00:00Z"}`))
 		case "/auth/providers/otp/verify":
-			_, _ = w.Write([]byte(`{"tenant_id":"tenant-a","access_token":"otp-access","refresh_token":"otp-refresh","token_type":"Bearer","user":{"user_id":"user-1"}}`))
+			_, _ = w.Write([]byte(`{"status":"authenticated","session":{"tenant_id":"tenant-a","access_token":"otp-access","refresh_token":"otp-refresh","token_type":"Bearer","user":{"user_id":"user-1"}}}`))
 		case "/auth/providers/oidc/callback":
 			if err := r.ParseForm(); err != nil || r.Form.Get("state") != "state-1" || r.Form.Get("code") != "code-1" {
 				t.Fatalf("callback form=%v err=%v", r.Form, err)

@@ -145,7 +145,12 @@ func (adapter authentication) VerifyOTPOutcome(ctx context.Context, request iden
 	}
 	var raw json.RawMessage
 	endpoint := "/auth/providers/" + url.PathEscape(request.Provider) + "/verify"
-	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, "", request, &raw); err != nil {
+	payload := struct {
+		TenantID identity.TenantID `json:"tenant_id,omitempty"`
+		State    string            `json:"state"`
+		Code     string            `json:"code"`
+	}{TenantID: request.TenantID, State: request.State, Code: request.Code}
+	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, "", payload, &raw); err != nil {
 		return identity.AuthenticationOutcome{}, err
 	}
 	return decodeAuthenticationOutcome(raw)

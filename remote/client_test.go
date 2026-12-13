@@ -123,6 +123,18 @@ func TestPasswordAndProviderFlows(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"provider":"oidc","state":"state-1","nonce":"nonce-1","auth_url":"https://login.example/authorize","expires_at":"2026-01-01T00:00:00Z"}`))
 		case "/auth/providers/otp/verify":
+			var input struct {
+				TenantID string `json:"tenant_id"`
+				State    string `json:"state"`
+				Code     string `json:"code"`
+			}
+			decoder := json.NewDecoder(r.Body)
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&input); err != nil || input.TenantID != "tenant-a" || input.State != "state" || input.Code != "123456" {
+				t.Error("provider verification did not match the Identity HTTP request contract")
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
 			_, _ = w.Write([]byte(`{"status":"authenticated","session":{"tenant_id":"tenant-a","access_token":"otp-access","refresh_token":"otp-refresh","token_type":"Bearer","user":{"user_id":"user-1"}}}`))
 		case "/auth/providers/oidc/callback":
 			if err := r.ParseForm(); err != nil || r.Form.Get("state") != "state-1" || r.Form.Get("code") != "code-1" {

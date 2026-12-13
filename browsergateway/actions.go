@@ -40,6 +40,7 @@ func browserGatewayRouteSpecs() []browserGatewayRouteSpec {
 		{key: "identity.browser.credentials.reset_password", capabilityKey: "identity.browser.credentials", capabilityLabel: "Browser credentials", operationKey: "reset_password", operationLabel: "Reset password", label: "Forward an authenticated password reset command", method: http.MethodPost, suffix: "/auth/reset-password", handlerKey: "reset_password", authorization: principal, risk: actioncontract.RiskHigh},
 		{key: "identity.browser.sessions.revoke_others", capabilityKey: "identity.browser.sessions", capabilityLabel: "Browser sessions", operationKey: "revoke_others", operationLabel: "Revoke sessions", label: "Forward an authenticated session revocation command", method: http.MethodPost, suffix: "/auth/sessions/revoke-others", handlerKey: "revoke_sessions", authorization: principal, risk: actioncontract.RiskHigh},
 		{key: "identity.browser.providers.list", capabilityKey: "identity.browser.providers", capabilityLabel: "Browser identity providers", operationKey: "list", operationLabel: "List", label: "List browser identity providers", method: http.MethodGet, suffix: "/auth/providers", handlerKey: "providers", authorization: anonymous, risk: actioncontract.RiskLow},
+		{key: "identity.browser.providers.discover", capabilityKey: "identity.browser.providers", capabilityLabel: "Browser identity providers", operationKey: "discover", operationLabel: "Discover", label: "Discover enterprise browser sign-in providers", method: http.MethodPost, suffix: "/auth/providers/discover", handlerKey: "provider_discovery", authorization: anonymous, risk: actioncontract.RiskLow},
 		{key: "identity.browser.providers.start_get", capabilityKey: "identity.browser.providers", capabilityLabel: "Browser identity providers", operationKey: "start_get", operationLabel: "Start", label: "Start a browser provider challenge", method: http.MethodGet, suffix: "/auth/providers/{provider}/start", handlerKey: "provider_start", authorization: anonymous, risk: actioncontract.RiskMedium},
 		{key: "identity.browser.providers.start_post", capabilityKey: "identity.browser.providers", capabilityLabel: "Browser identity providers", operationKey: "start_post", operationLabel: "Start", label: "Start a browser provider challenge", method: http.MethodPost, suffix: "/auth/providers/{provider}/start", handlerKey: "provider_start", authorization: anonymous, risk: actioncontract.RiskMedium},
 		{key: "identity.browser.providers.password_login", capabilityKey: "identity.browser.providers", capabilityLabel: "Browser identity providers", operationKey: "password_login", operationLabel: "Login", label: "Create a browser session through a password-verifying provider", method: http.MethodPost, suffix: "/auth/providers/{provider}/login", handlerKey: "provider_password_login", authorization: anonymous, risk: actioncontract.RiskMedium},
@@ -112,6 +113,8 @@ func (gateway *Gateway) routeHandler(handlerKey string) http.HandlerFunc {
 		return gateway.RevokeSessions
 	case "providers":
 		return gateway.Providers
+	case "provider_discovery":
+		return gateway.DiscoverEnterpriseProviders
 	case "provider_start":
 		return gateway.StartProvider
 	case "provider_password_login":

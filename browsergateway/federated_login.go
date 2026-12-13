@@ -70,14 +70,54 @@ func (gateway *Gateway) Providers(w http.ResponseWriter, r *http.Request) {
 	gateway.writeJSON(w, http.StatusOK, providers)
 }
 
+func (gateway *Gateway) DiscoverEnterpriseProviders(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	var request struct {
+		EnterpriseDomain string `json:"enterprise_domain"`
+	}
+	if !gateway.decodeJSON(w, r, &request) {
+		return
+	}
+	if !gateway.validEnterpriseProviderRequest(w, r, "", request.EnterpriseDomain) {
+		return
+	}
+	providers, err := gateway.binding.Authentication().Providers(r.Context(), identity.ProviderQuery{EnterpriseDomain: request.EnterpriseDomain})
+	if err != nil {
+		gateway.writeError(w, r, err)
+		return
+	}
+	gateway.writeJSON(w, http.StatusOK, providers)
+}
+
+func (gateway *Gateway) validEnterpriseProviderRequest(w http.ResponseWriter, r *http.Request, tenant identity.TenantID, domain string) bool {
+	if gateway.rejectNonTenantBoundary(w, r) {
+		return false
+	}
+	if !gateway.config.AllowGlobalApplication || tenant != "" || r.URL.RawQuery != "" ||
+		strings.TrimSpace(r.Header.Get("X-Tenant-ID")) != "" || strings.TrimSpace(domain) == "" || len(domain) > 253 {
+		gateway.writeCode(w, r, http.StatusBadRequest, "identity.enterprise_login_request_invalid")
+		return false
+	}
+	return true
+}
+
 func (gateway *Gateway) StartProvider(w http.ResponseWriter, r *http.Request) {
 	var request browserProviderStartRequest
 	if r.Method == http.MethodPost && !gateway.decodeJSON(w, r, &request) {
 		return
 	}
-	tenantID, ok := gateway.tenantID(w, r, request.TenantID)
-	if !ok {
-		return
+	var tenantID identity.TenantID
+	if request.EnterpriseDomain != "" {
+		w.Header().Set("Cache-Control", "no-store")
+		if !gateway.validEnterpriseProviderRequest(w, r, request.TenantID, request.EnterpriseDomain) {
+			return
+		}
+	} else {
+		var ok bool
+		tenantID, ok = gateway.tenantID(w, r, request.TenantID)
+		if !ok {
+			return
+		}
 	}
 	if request.ReturnURL == "" {
 		request.ReturnURL = strings.TrimSpace(r.URL.Query().Get("return_url"))
@@ -88,7 +128,7 @@ func (gateway *Gateway) StartProvider(w http.ResponseWriter, r *http.Request) {
 	}
 	challenge, err := gateway.binding.Authentication().BeginFederatedLogin(r.Context(), identity.BeginFederatedLoginRequest{
 		TenantID: tenantID, ApplicationKey: gateway.config.ApplicationKey,
-		Provider: r.PathValue("provider"), ReturnURL: request.ReturnURL, Phone: request.Phone,
+		Provider: r.PathValue("provider"), ReturnURL: request.ReturnURL, Phone: request.Phone, EnterpriseDomain: request.EnterpriseDomain,
 	})
 	if err != nil {
 		gateway.writeError(w, r, err)

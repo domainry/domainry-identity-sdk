@@ -102,7 +102,8 @@ type AuthenticationOutcome struct {
 }
 
 type ProviderQuery struct {
-	TenantID TenantID `json:"tenant_id"`
+	TenantID         TenantID `json:"tenant_id"`
+	EnterpriseDomain string   `json:"enterprise_domain,omitempty"`
 }
 
 type PasswordLoginRequest struct {
@@ -121,11 +122,12 @@ type ProviderPasswordLoginRequest struct {
 }
 
 type BeginFederatedLoginRequest struct {
-	TenantID       TenantID       `json:"tenant_id"`
-	ApplicationKey ApplicationKey `json:"application_key,omitempty"`
-	Provider       string         `json:"provider"`
-	ReturnURL      string         `json:"return_url,omitempty"`
-	Phone          string         `json:"phone,omitempty"`
+	TenantID         TenantID       `json:"tenant_id"`
+	ApplicationKey   ApplicationKey `json:"application_key,omitempty"`
+	EnterpriseDomain string         `json:"enterprise_domain,omitempty"`
+	Provider         string         `json:"provider"`
+	ReturnURL        string         `json:"return_url,omitempty"`
+	Phone            string         `json:"phone,omitempty"`
 }
 
 type CompleteFederatedLoginRequest struct {

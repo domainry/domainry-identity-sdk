@@ -17,6 +17,16 @@ func (adapter authentication) Providers(ctx context.Context, query identity.Prov
 		return nil, err
 	}
 	var providers []identity.Provider
+	if query.EnterpriseDomain != "" {
+		if adapter.client.tenantID != "" || query.TenantID != "" {
+			return nil, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "identity.enterprise_login_request_invalid"}
+		}
+		payload := struct {
+			EnterpriseDomain string `json:"enterprise_domain"`
+		}{EnterpriseDomain: query.EnterpriseDomain}
+		err := adapter.client.doJSON(ctx, http.MethodPost, "/identity/browser/providers/discover", adapter.client.browserApplicationCredential, payload, &providers)
+		return providers, err
+	}
 	endpoint, credential := "/auth/providers", ""
 	if adapter.client.tenantID == "" {
 		endpoint, credential = "/identity/browser/providers", adapter.client.browserApplicationCredential
@@ -78,11 +88,12 @@ func (adapter authentication) BeginFederatedLogin(ctx context.Context, request i
 		request.TenantID = ""
 	}
 	payload := struct {
-		TenantID       identity.TenantID       `json:"tenant_id,omitempty"`
-		ApplicationKey identity.ApplicationKey `json:"application_key"`
-		ReturnURL      string                  `json:"return_url,omitempty"`
-		Phone          string                  `json:"phone,omitempty"`
-	}{TenantID: request.TenantID, ApplicationKey: identity.ApplicationKey(applicationKey), ReturnURL: request.ReturnURL, Phone: request.Phone}
+		TenantID         identity.TenantID       `json:"tenant_id,omitempty"`
+		ApplicationKey   identity.ApplicationKey `json:"application_key"`
+		EnterpriseDomain string                  `json:"enterprise_domain,omitempty"`
+		ReturnURL        string                  `json:"return_url,omitempty"`
+		Phone            string                  `json:"phone,omitempty"`
+	}{TenantID: request.TenantID, ApplicationKey: identity.ApplicationKey(applicationKey), EnterpriseDomain: request.EnterpriseDomain, ReturnURL: request.ReturnURL, Phone: request.Phone}
 	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, payload, &challenge); err != nil {
 		return identity.ProviderChallenge{}, err
 	}

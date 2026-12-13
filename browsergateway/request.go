@@ -31,9 +31,10 @@ type browserProviderPasswordLoginRequest struct {
 }
 
 type browserProviderStartRequest struct {
-	TenantID  identity.TenantID `json:"tenant_id,omitempty"`
-	ReturnURL string            `json:"return_url,omitempty"`
-	Phone     string            `json:"phone,omitempty"`
+	TenantID         identity.TenantID `json:"tenant_id,omitempty"`
+	EnterpriseDomain string            `json:"enterprise_domain,omitempty"`
+	ReturnURL        string            `json:"return_url,omitempty"`
+	Phone            string            `json:"phone,omitempty"`
 }
 
 type browserVerifyOTPRequest struct {

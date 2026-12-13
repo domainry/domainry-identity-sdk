@@ -71,13 +71,19 @@ func (adapter authentication) BeginFederatedLogin(ctx context.Context, request i
 	}
 	var challenge identity.ProviderChallenge
 	endpoint := "/auth/providers/" + url.PathEscape(request.Provider) + "/start"
+	credential := ""
+	if adapter.client.tenantID == "" {
+		endpoint = "/identity/browser/providers/" + url.PathEscape(request.Provider) + "/start"
+		credential = adapter.client.browserApplicationCredential
+		request.TenantID = ""
+	}
 	payload := struct {
-		TenantID       identity.TenantID       `json:"tenant_id"`
+		TenantID       identity.TenantID       `json:"tenant_id,omitempty"`
 		ApplicationKey identity.ApplicationKey `json:"application_key"`
 		ReturnURL      string                  `json:"return_url,omitempty"`
 		Phone          string                  `json:"phone,omitempty"`
 	}{TenantID: request.TenantID, ApplicationKey: identity.ApplicationKey(applicationKey), ReturnURL: request.ReturnURL, Phone: request.Phone}
-	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, "", payload, &challenge); err != nil {
+	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, payload, &challenge); err != nil {
 		return identity.ProviderChallenge{}, err
 	}
 	return challenge, nil

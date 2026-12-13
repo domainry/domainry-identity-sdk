@@ -107,10 +107,19 @@ func TestPasswordAndProviderFlows(t *testing.T) {
 		case "/auth/providers":
 			_, _ = w.Write([]byte(`[{"key":"oidc","label":"Company SSO","type":"oidc","enabled":true}]`))
 		case "/auth/providers/oidc/start":
-			var request identity.BeginFederatedLoginRequest
-			_ = json.NewDecoder(r.Body).Decode(&request)
-			if request.ApplicationKey != "runtime-app" {
-				t.Fatalf("provider application key=%q", request.ApplicationKey)
+			var request struct {
+				TenantID       string `json:"tenant_id"`
+				ApplicationKey string `json:"application_key"`
+				ReturnURL      string `json:"return_url"`
+				Phone          string `json:"phone"`
+			}
+			decoder := json.NewDecoder(r.Body)
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&request); err != nil || request.TenantID != "tenant-a" || request.ApplicationKey != "runtime-app" ||
+				request.ReturnURL != "https://console.example.com/auth/callback" {
+				t.Error("provider start did not match the Identity HTTP request contract", err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
 			}
 			_, _ = w.Write([]byte(`{"provider":"oidc","state":"state-1","nonce":"nonce-1","auth_url":"https://login.example/authorize","expires_at":"2026-01-01T00:00:00Z"}`))
 		case "/auth/providers/otp/verify":
@@ -141,7 +150,9 @@ func TestPasswordAndProviderFlows(t *testing.T) {
 	if err != nil || len(providers) != 1 || providers[0].Key != "oidc" {
 		t.Fatalf("providers=%#v err=%v", providers, err)
 	}
-	challenge, err := authentication.BeginFederatedLogin(t.Context(), identity.BeginFederatedLoginRequest{TenantID: "tenant-a", Provider: "oidc"})
+	challenge, err := authentication.BeginFederatedLogin(t.Context(), identity.BeginFederatedLoginRequest{
+		TenantID: "tenant-a", Provider: "oidc", ReturnURL: "https://console.example.com/auth/callback",
+	})
 	if err != nil || challenge.State != "state-1" || challenge.AuthURL == "" {
 		t.Fatalf("challenge=%#v err=%v", challenge, err)
 	}

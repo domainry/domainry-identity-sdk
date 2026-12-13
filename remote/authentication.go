@@ -66,13 +66,18 @@ func (adapter authentication) BeginFederatedLogin(ctx context.Context, request i
 	if err != nil {
 		return identity.ProviderChallenge{}, err
 	}
-	request.ApplicationKey = identity.ApplicationKey(applicationKey)
 	if request.Provider == "" {
 		return identity.ProviderChallenge{}, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "auth.provider_request_invalid"}
 	}
 	var challenge identity.ProviderChallenge
 	endpoint := "/auth/providers/" + url.PathEscape(request.Provider) + "/start"
-	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, "", request, &challenge); err != nil {
+	payload := struct {
+		TenantID       identity.TenantID       `json:"tenant_id"`
+		ApplicationKey identity.ApplicationKey `json:"application_key"`
+		ReturnURL      string                  `json:"return_url,omitempty"`
+		Phone          string                  `json:"phone,omitempty"`
+	}{TenantID: request.TenantID, ApplicationKey: identity.ApplicationKey(applicationKey), ReturnURL: request.ReturnURL, Phone: request.Phone}
+	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, "", payload, &challenge); err != nil {
 		return identity.ProviderChallenge{}, err
 	}
 	return challenge, nil

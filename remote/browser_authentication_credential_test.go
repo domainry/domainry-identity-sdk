@@ -24,6 +24,24 @@ func TestGlobalBrowserAuthenticationUsesOnlyBrowserApplicationCredential(t *test
 				Status:  identity.AuthenticationStatusAuthenticated,
 				Session: &identity.AuthSession{TenantID: "tenant-a", AccessToken: "access-a", RefreshToken: "refresh-a"},
 			})
+		case "/identity/browser/providers/domainry_totp/verify":
+			var input struct {
+				ApplicationKey identity.ApplicationKey `json:"application_key"`
+				State          string                  `json:"state"`
+				Code           string                  `json:"code"`
+			}
+			decoder := json.NewDecoder(request.Body)
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&input); err != nil || input.ApplicationKey != "runtime-app" ||
+				input.State != "fixture-state" || input.Code != "123456" {
+				t.Error("browser verification did not preserve the application and challenge")
+				response.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_ = json.NewEncoder(response).Encode(identity.AuthenticationOutcome{
+				Status:  identity.AuthenticationStatusAuthenticated,
+				Session: &identity.AuthSession{TenantID: "tenant-a", AccessToken: "access-a", RefreshToken: "refresh-a"},
+			})
 		case "/identity/browser/refresh":
 			_ = json.NewEncoder(response).Encode(identity.AuthSession{
 				TenantID: "tenant-a", AccessToken: "access-a", RefreshToken: "refresh-a",
@@ -44,13 +62,16 @@ func TestGlobalBrowserAuthenticationUsesOnlyBrowserApplicationCredential(t *test
 	if _, err := authentication.LoginWithPassword(t.Context(), identity.PasswordLoginRequest{ApplicationKey: "runtime-app", Login: "admin@example.com", Password: "secret"}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := authentication.VerifyOTP(t.Context(), identity.VerifyOTPRequest{Provider: "domainry_totp", State: "fixture-state", Code: "123456"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := authentication.RefreshSession(t.Context(), identity.RefreshRequest{ApplicationKey: "runtime-app", RefreshToken: "refresh-a"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := authentication.LogoutSession(t.Context(), identity.LogoutRequest{ApplicationKey: "runtime-app", RefreshToken: "refresh-a"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(paths) != 4 {
+	if len(paths) != 5 {
 		t.Fatalf("paths=%v", paths)
 	}
 }

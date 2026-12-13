@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -89,6 +90,47 @@ func TestRemoteClientCircuitBreakerUsesOneRecoveryProbe(t *testing.T) {
 	if err := client.doJSON(t.Context(), http.MethodGet, "/health", "", nil, nil); err != nil || calls.Load() != 3 {
 		t.Fatalf("recovery probe err=%v calls=%d", err, calls.Load())
 	}
+}
+
+func TestRemoteProviderOutageKeepsSharedIdentityAvailable(t *testing.T) {
+	var identityUnavailable atomic.Bool
+	client := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/auth/providers/oidc/callback" {
+			code := "auth.provider_unavailable"
+			if identityUnavailable.Load() {
+				code = "identity.service_unavailable"
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"code":"` + code + `"}`))
+			return
+		}
+		if r.URL.Path != "/health" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	observeCallbackFailure := func(expected string) {
+		t.Helper()
+		_, err := client.completeFederatedLogin(t.Context(), "oidc", url.Values{"state": {"test-state"}})
+		var failure *identity.Error
+		if !errors.As(err, &failure) || failure.Class != identity.ErrorClassUnavailable || failure.Code != expected {
+			t.Fatalf("callback failure did not preserve %s: %v", expected, err)
+		}
+	}
+	for range 6 {
+		observeCallbackFailure("auth.provider_unavailable")
+	}
+	var health map[string]string
+	if err := client.doJSON(t.Context(), http.MethodGet, "/health", "", nil, &health); err != nil || health["status"] != "ok" {
+		t.Fatal("provider outage blocked another Identity operation")
+	}
+	identityUnavailable.Store(true)
+	for range 5 {
+		observeCallbackFailure("identity.service_unavailable")
+	}
+	observeCallbackFailure("identity.circuit_open")
 }
 
 func TestRemoteClientPropagatesSafeContextHeaders(t *testing.T) {

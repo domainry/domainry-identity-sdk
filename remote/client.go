@@ -312,7 +312,7 @@ type identityResponseTooLargeError struct{}
 
 func (*identityResponseTooLargeError) Error() string { return "Identity response exceeds size limit" }
 
-func decodeError(response *http.Response, raw []byte) error {
+func decodeError(response *http.Response, raw []byte) *identitysdk.Error {
 	payload := struct {
 		Code      string            `json:"code"`
 		Message   string            `json:"message"`

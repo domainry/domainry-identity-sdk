@@ -44,10 +44,8 @@ func (c *client) completeFederatedLogin(ctx context.Context, provider string, va
 		return identity.FederatedLoginCompletion{}, &identity.Error{Class: identity.ErrorClassUnavailable, Code: "identity.remote_unavailable", Cause: err}
 	}
 	defer response.Body.Close()
-	if c.breaker != nil {
-		c.breaker.Observe(response.StatusCode >= http.StatusInternalServerError)
-	}
 	if response.StatusCode == http.StatusFound || response.StatusCode == http.StatusSeeOther || response.StatusCode == http.StatusTemporaryRedirect || response.StatusCode == http.StatusPermanentRedirect {
+		c.breaker.Observe(false)
 		location, parseErr := url.Parse(strings.TrimSpace(response.Header.Get("Location")))
 		if parseErr != nil || location == nil {
 			return identity.FederatedLoginCompletion{}, &identity.Error{Class: identity.ErrorClassUnavailable, Code: "identity.provider_redirect_invalid", Cause: parseErr}
@@ -64,14 +62,21 @@ func (c *client) completeFederatedLogin(ctx context.Context, provider string, va
 	}
 	raw, readErr := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if readErr != nil {
+		c.breaker.Observe(true)
 		return identity.FederatedLoginCompletion{}, &identity.Error{Class: identity.ErrorClassUnavailable, Code: "identity.response_read_failed", Cause: readErr}
 	}
 	if len(raw) > maxResponseBytes {
+		c.breaker.Observe(true)
 		return identity.FederatedLoginCompletion{}, &identity.Error{Class: identity.ErrorClassUnavailable, Code: "identity.response_too_large"}
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return identity.FederatedLoginCompletion{}, decodeError(response, raw)
+		failure := decodeError(response, raw)
+		// A federated provider can fail while the shared Identity service is healthy.
+		providerOutage := response.StatusCode == http.StatusServiceUnavailable && failure.Code == "auth.provider_unavailable"
+		c.breaker.Observe(response.StatusCode >= http.StatusInternalServerError && !providerOutage)
+		return identity.FederatedLoginCompletion{}, failure
 	}
+	c.breaker.Observe(false)
 	var completion identity.FederatedLoginCompletion
 	if err := json.Unmarshal(raw, &completion); err != nil {
 		return identity.FederatedLoginCompletion{}, &identity.Error{Class: identity.ErrorClassUnavailable, Code: "identity.response_invalid", Cause: err}

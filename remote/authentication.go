@@ -265,7 +265,11 @@ func (adapter authentication) CompleteTenantSelection(ctx context.Context, reque
 		return identity.AuthSession{}, &identity.Error{Class: identity.ErrorClassBadRequest, Code: "identity.session_tenant_switch_invalid"}
 	}
 	var session identity.AuthSession
-	if err := adapter.client.doJSON(ctx, http.MethodPost, "/auth/session/tenant", "", request, &session); err != nil {
+	endpoint, credential := "/auth/session/tenant", ""
+	if adapter.client.tenantID == "" {
+		endpoint, credential = "/identity/browser/session/tenant", adapter.client.browserApplicationCredential
+	}
+	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, request, &session); err != nil {
 		return identity.AuthSession{}, err
 	}
 	if session.TenantID != string(request.TenantID) {
@@ -289,8 +293,13 @@ func (adapter authentication) SwitchSessionTenant(ctx context.Context, request i
 		"tenant_id": string(request.TenantID), "application_key": applicationKey,
 		"refresh_token": request.RefreshToken,
 	}
+	endpoint, credential := "/auth/session/tenant", request.AccessToken
+	if adapter.client.tenantID == "" {
+		endpoint, credential = "/identity/browser/session/tenant", adapter.client.browserApplicationCredential
+		payload["access_token"] = request.AccessToken
+	}
 	var session identity.AuthSession
-	if err := adapter.client.doJSON(ctx, http.MethodPost, "/auth/session/tenant", request.AccessToken, payload, &session); err != nil {
+	if err := adapter.client.doJSON(ctx, http.MethodPost, endpoint, credential, payload, &session); err != nil {
 		return identity.AuthSession{}, err
 	}
 	if session.TenantID != string(request.TenantID) {

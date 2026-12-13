@@ -210,6 +210,39 @@ func TestCredentialMutationsPropagateIdempotencyKeys(t *testing.T) {
 	}
 }
 
+func TestGlobalBrowserTenantSessionUsesApplicationCredential(t *testing.T) {
+	var accepted []map[string]string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/identity/browser/session/tenant" || r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer browser-credential" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var input map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		accepted = append(accepted, input)
+		_, _ = w.Write([]byte(`{"tenant_id":"tenant-b"}`))
+	}))
+	t.Cleanup(server.Close)
+	remote, err := newClient(Config{Endpoint: server.URL, Audience: "praxis-console", BrowserApplicationCredential: "browser-credential", HTTPClient: server.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser := authentication{client: remote}
+	if _, err := browser.CompleteTenantSelection(t.Context(), identity.CompleteTenantSelectionRequest{TenantID: "tenant-b", SelectionCredential: "selection"}); err != nil {
+		t.Fatal("complete global browser selection:", err)
+	}
+	if _, err := browser.SwitchSessionTenant(t.Context(), identity.SwitchTenantRequest{TenantID: "tenant-b", AccessToken: "access", RefreshToken: "refresh"}); err != nil {
+		t.Fatal("switch global browser session:", err)
+	}
+	if len(accepted) != 2 || accepted[0]["selection_credential"] != "selection" || accepted[1]["access_token"] != "access" ||
+		accepted[1]["refresh_token"] != "refresh" || accepted[1]["application_key"] != "praxis-console" {
+		t.Fatal("global browser tenant flows did not preserve their credentials at the application boundary")
+	}
+}
+
 func TestConfigurationAndRemoteErrors(t *testing.T) {
 	for _, rawURL := range []string{"", "identity.example.com", "ftp://identity.example.com", "https://identity.example.com?bad=1"} {
 		if _, err := newClient(Config{Endpoint: rawURL}); err == nil {
